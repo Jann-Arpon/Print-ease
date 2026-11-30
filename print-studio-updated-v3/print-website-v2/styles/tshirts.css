@@ -95,6 +95,27 @@
   accent-color: #fff;
 }
 
+.tshirt-quantity {
+  display: block;
+  margin-top: 28px;
+  font-weight: bold;
+}
+
+.tshirt-quantity input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #000;
+  background: #fff;
+}
+
+.tshirt-price-total {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: bold;
+}
+
 .tshirt-inspiration {
   margin-bottom: 28px;
 }

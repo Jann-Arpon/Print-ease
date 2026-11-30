@@ -5,6 +5,8 @@ if (tshirtOrder) {
   const tshirtForm = document.querySelector('#tshirtOrderForm');
   const tshirtFile = document.querySelector('#tshirtFile');
   const tshirtFileStatus = document.querySelector('#tshirtFileStatus');
+  const tshirtQuantity = document.querySelector('#tshirtQuantity');
+  const tshirtPriceTotal = document.querySelector('#tshirtPriceTotal');
   const tshirtPrevious = document.querySelector('#tshirtPrevious');
   const tshirtNext = document.querySelector('#tshirtNext');
   const tshirtNavigation = document.querySelector('.tshirt-navigation');
@@ -16,6 +18,18 @@ if (tshirtOrder) {
   const tshirtPrice = 400;
 
   const selectedValue = name => tshirtForm.querySelector(`[name="${name}"]:checked`)?.value || '';
+  const getTshirtQuantity = () => tshirtQuantity.valueAsNumber;
+  const hasValidTshirtQuantity = () => Number.isSafeInteger(getTshirtQuantity())
+    && getTshirtQuantity() >= 1;
+
+  const updateTshirtPriceTotal = () => {
+    const quantity = getTshirtQuantity();
+    const isValid = hasValidTshirtQuantity();
+    tshirtQuantity.setAttribute('aria-invalid', String(!isValid));
+    tshirtPriceTotal.textContent = isValid
+      ? `Estimated total for ${quantity} ${quantity === 1 ? 'shirt' : 'shirts'}: ₱${(tshirtPrice * quantity).toFixed(2)}`
+      : 'Enter a whole-number quantity of at least 1.';
+  };
 
   const getTshirtFileError = () => {
     const file = tshirtFile.files[0];
@@ -38,6 +52,9 @@ if (tshirtOrder) {
     }
     if (currentTshirtStep === 1 && !selectedValue('shirtColor')) {
       return 'Choose a base color to continue.';
+    }
+    if (currentTshirtStep === 1 && !hasValidTshirtQuantity()) {
+      return 'Enter a whole-number quantity of at least 1 to continue.';
     }
     if (currentTshirtStep === 2) {
       return getTshirtFileError();
@@ -82,10 +99,11 @@ if (tshirtOrder) {
     document.querySelector('#summarySize').textContent = selectedValue('shirtSize');
     document.querySelector('#summaryType').textContent = selectedValue('shirtType');
     document.querySelector('#summaryColor').textContent = selectedValue('shirtColor');
+    document.querySelector('#summaryQuantity').textContent = String(getTshirtQuantity());
     document.querySelector('#summaryFile').textContent = file.name;
     document.querySelector('#summaryFormat').textContent = extension.toUpperCase();
     document.querySelector('#summaryFileSize').textContent = formatFileSize(file.size);
-    document.querySelector('#summaryPrice').textContent = `₱${tshirtPrice.toFixed(2)}`;
+    document.querySelector('#summaryPrice').textContent = `₱${(tshirtPrice * getTshirtQuantity()).toFixed(2)}`;
     document.querySelector('#summaryComments').textContent = document.querySelector('#tshirtComments').value.trim() || 'No additional instructions';
   };
 
@@ -111,6 +129,13 @@ if (tshirtOrder) {
     showTshirtStep(currentTshirtStep + 1);
   });
 
+  tshirtQuantity.addEventListener('input', () => {
+    updateTshirtPriceTotal();
+    if (currentTshirtStep === 1 && !validateTshirtStep()) {
+      tshirtError.hidden = true;
+    }
+  });
+
   tshirtFile.addEventListener('change', () => {
     const error = getTshirtFileError();
     tshirtError.hidden = true;
@@ -124,5 +149,6 @@ if (tshirtOrder) {
       : 'PNG or JPG/JPEG only. Your file stays on this device.';
   });
 
+  updateTshirtPriceTotal();
   showTshirtStep(0);
 }

@@ -68,6 +68,10 @@
                 <label class="tshirt-choice tshirt-color-choice"><input type="radio" name="shirtColor" value="Green"><span class="tshirt-color-swatch tshirt-color-swatch--green" aria-hidden="true"></span><span><strong>Green</strong></span></label>
               </div>
             </fieldset>
+            <label class="tshirt-quantity" for="tshirtQuantity">Quantity
+              <input id="tshirtQuantity" name="quantity" type="number" inputmode="numeric" min="1" step="1" value="1" required>
+            </label>
+            <p class="tshirt-price-total" id="tshirtPriceTotal" aria-live="polite">Estimated total for 1 shirt: ₱400.00</p>
           </div>
 
           <div class="tshirt-step" data-tshirt-step="2" hidden>
@@ -87,11 +91,12 @@
               <div><dt>Size</dt><dd id="summarySize"></dd></div>
               <div><dt>T-shirt type</dt><dd id="summaryType"></dd></div>
               <div><dt>Base color</dt><dd id="summaryColor"></dd></div>
+              <div><dt>Quantity</dt><dd id="summaryQuantity"></dd></div>
               <div><dt>Design file</dt><dd id="summaryFile"></dd></div>
               <div><dt>Format</dt><dd id="summaryFormat"></dd></div>
               <div><dt>File size</dt><dd id="summaryFileSize"></dd></div>
               <div><dt>Comments</dt><dd id="summaryComments">No additional instructions</dd></div>
-              <div><dt>Price</dt><dd id="summaryPrice"></dd></div>
+              <div><dt>Estimated total</dt><dd id="summaryPrice"></dd></div>
             </dl>
             <p class="tshirt-notice">Cotton dry and active dry T-shirts are ₱400 each. Online order submission is not available yet.</p>
             <div class="tshirt-actions">

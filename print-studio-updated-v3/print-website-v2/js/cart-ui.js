@@ -31,7 +31,7 @@ const renderCartItems = async () => {
   try {
     const items = await window.PrintEaseCart.getItems();
     cartStatus.textContent = items.length
-      ? `${items.length} ${items.length === 1 ? 'item' : 'items'} saved on this device.`
+      ? `${items.length} ${items.length === 1 ? 'item' : 'items'} in your cart.`
       : 'Your cart is empty.';
 
     items.forEach(item => {
