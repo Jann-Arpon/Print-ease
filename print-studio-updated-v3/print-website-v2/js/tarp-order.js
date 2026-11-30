@@ -12,6 +12,7 @@ if (tarpOrder) {
   const tarpPreviewPrice = document.querySelector('#tarpPreviewPrice');
   const tarpSizeStatus = document.querySelector('#tarpSizeStatus');
   const tarpStepCount = document.querySelector('#tarpStepCount');
+  const tarpInspiration = document.querySelector('.tarp-inspiration');
   const tarpPrevious = document.querySelector('#tarpPrevious');
   const tarpNext = document.querySelector('#tarpNext');
   const tarpError = document.querySelector('#tarpError');
@@ -133,6 +134,7 @@ if (tarpOrder) {
       element.hidden = index !== step;
     });
     tarpPreview.hidden = step === 2;
+    tarpInspiration.hidden = step !== 0;
     tarpOrder.classList.toggle('tarp-order--review', step === 2);
     tarpStepCount.textContent = `STEP ${step + 1} OF ${tarpSteps.length}`;
     document.querySelector('#tarpProgress').style.width = `${((step + 1) / tarpSteps.length) * 100}%`;

@@ -294,6 +294,10 @@
   }
 
   .tarp-inspiration {
+    order: 3;
+  }
+
+  .tarp-navigation {
     order: 2;
   }
 

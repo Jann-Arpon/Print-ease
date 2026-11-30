@@ -41,21 +41,26 @@
                   </label>
                   <p class="tarp-size-limit">Enter any size up to 6 ft on each side. Maximum 100 tarps per order.</p>
                 </fieldset>
-
-                <section class="tarp-inspiration" aria-labelledby="tarpInspirationTitle">
-                  <h2 id="tarpInspirationTitle">Design inspiration</h2>
-                  <div class="tarp-inspiration-grid">
-                    <article class="tarp-inspiration-item">
-                      <div class="tarp-inspiration-placeholder" aria-hidden="true"></div>
-                      <h3>Inspiration 01</h3>
-                    </article>
-                    <article class="tarp-inspiration-item">
-                      <div class="tarp-inspiration-placeholder" aria-hidden="true"></div>
-                      <h3>Inspiration 02</h3>
-                    </article>
-                  </div>
-                </section>
               </div>
+
+              <div class="tarp-navigation">
+                <button class="tarp-previous" id="tarpPrevious" type="button">All services</button>
+                <button class="tarp-next" id="tarpNext" type="button">Continue</button>
+              </div>
+
+              <section class="tarp-inspiration" aria-labelledby="tarpInspirationTitle">
+                <h2 id="tarpInspirationTitle">Design inspiration</h2>
+                <div class="tarp-inspiration-grid">
+                  <article class="tarp-inspiration-item">
+                    <div class="tarp-inspiration-placeholder" aria-hidden="true"></div>
+                    <h3>Inspiration 01</h3>
+                  </article>
+                  <article class="tarp-inspiration-item">
+                    <div class="tarp-inspiration-placeholder" aria-hidden="true"></div>
+                    <h3>Inspiration 02</h3>
+                  </article>
+                </div>
+              </section>
 
               <div class="tarp-step" data-tarp-step="1" hidden>
                 <label class="tarp-file" for="tarpFile">Upload your design
@@ -102,10 +107,6 @@
           </div>
 
           <p class="tarp-error" id="tarpError" role="alert" hidden></p>
-          <div class="tarp-navigation">
-            <button class="tarp-previous" id="tarpPrevious" type="button">All services</button>
-            <button class="tarp-next" id="tarpNext" type="button">Continue</button>
-          </div>
         </form>
       </section>
     </main>
