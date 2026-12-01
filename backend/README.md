@@ -25,8 +25,9 @@ and staff can review new orders.
 
 `/api/health` confirms MongoDB connectivity. Each upload is limited to 20 MB,
 with a 50 MB combined limit per order.
-Checkout saves `Pending` orders with `Pay in Person` / `Unpaid`; accepting an
+Checkout saves `Pending` orders with `Unpaid` payment status; accepting an
 order changes its status to `Queued` and creates a `Waiting` queue entry.
+Payment method is recorded as `Pay in Person` or `GCash`.
 New orders receive sequential order numbers such as `PE-01` and `PE-02`; existing
 order numbers are preserved.
 From the production queue, staff can advance orders through `Processing`,
@@ -48,5 +49,14 @@ production and serve the app over HTTPS.
 
 On paper, tarp, and T-shirt order pages, `Print Now` opens direct checkout for
 that single design; `Add To Cart` keeps the multi-item cart flow. Both create
-orders for staff review with payment due in person. Online payment is not
-configured; its checkout option is a disabled placeholder.
+orders for staff review. `Pay Online` displays the provided InstaPay QR code;
+the order is recorded as `GCash` / `Unpaid` because the site cannot verify
+payments until an API is integrated. The QR overlay's `Done` button only closes
+the overlay and does not confirm or mark a payment as paid.
+
+## Order-service modules
+
+Order logic is split by responsibility: `order-checkout.js` validates and
+prices checkout drafts, `order-persistence.js` creates orders transactionally,
+and `order-management.js` handles admin order queries and status changes.
+`order-service.js` re-exports these functions to keep existing imports stable.

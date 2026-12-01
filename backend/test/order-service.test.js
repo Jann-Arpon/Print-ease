@@ -73,6 +73,25 @@ test('paper checkout prices from the database catalog, not the client summary', 
   assert.equal(draft.items[0].unitPriceCents, 200);
   assert.equal(draft.items[0].subtotalCents, 1200);
   assert.equal(draft.totalCents, 1200);
+  assert.equal(draft.paymentMethod, 'Pay in Person');
+});
+
+test('checkout accepts the supported online payment choice and rejects unknown methods', async () => {
+  const onlineDraft = await prepareOrderDraft(
+    createDatabase(),
+    checkout({ paymentMethod: 'GCash' }),
+    [pdfFile]
+  );
+  assert.equal(onlineDraft.paymentMethod, 'GCash');
+
+  await assert.rejects(
+    prepareOrderDraft(
+      createDatabase(),
+      checkout({ paymentMethod: 'UnverifiedGateway' }),
+      [pdfFile]
+    ),
+    /Choose a valid payment method/
+  );
 });
 
 test('custom tarp pricing uses dimensions, catalog rate, and quantity', async () => {
@@ -119,6 +138,7 @@ test('checkout requires a reachable design file for every cart item', async () =
 test('new orders receive sequential PE order numbers inside their transaction', async () => {
   const sequence = { value: 0 };
   const orders = [];
+  const payments = [];
   const database = {
     collection(name) {
       if (name === 'OrderSequence') {
@@ -141,6 +161,8 @@ test('new orders receive sequential PE order numbers inside their transaction', 
           assert.ok(options.session);
           if (name === 'Orders') {
             orders.push(document);
+          } else if (name === 'Payment') {
+            payments.push(document);
           }
         }
       };
@@ -159,6 +181,7 @@ test('new orders receive sequential PE order numbers inside their transaction', 
   const draft = {
     customerName: 'Sample Customer',
     customerPhone: '09171234567',
+    paymentMethod: 'GCash',
     totalCents: 500,
     items: [{
       itemType: 'Printing',
@@ -195,6 +218,12 @@ test('new orders receive sequential PE order numbers inside their transaction', 
   assert.equal(firstOrder.orderNumber, 'PE-01');
   assert.equal(secondOrder.orderNumber, 'PE-02');
   assert.deepEqual(orders.map(order => order.OrderNumber), ['PE-01', 'PE-02']);
+  assert.equal(firstOrder.paymentMethod, 'GCash');
+  assert.equal(firstOrder.paymentStatus, 'Unpaid');
+  assert.deepEqual(
+    payments.map(payment => [payment.PaymentMethod, payment.PaymentStatus]),
+    [['GCash', 'Unpaid'], ['GCash', 'Unpaid']]
+  );
 });
 
 test('accepting a pending order adds it to the queue exactly once', async () => {

@@ -51,7 +51,7 @@ const checkCheckoutAvailability = async () => {
     }
     checkoutAvailable = result.available === true;
     checkoutStatus.textContent = result.message
-      || 'Your order will be reviewed by staff. Payment is due in person.';
+      || 'Your order will be reviewed by staff.';
   } catch (error) {
     console.error('Could not check checkout availability.', error);
     checkoutAvailable = false;
@@ -92,10 +92,12 @@ checkoutForm.addEventListener('submit', async event => {
   checkoutButton.disabled = true;
   checkoutStatus.textContent = 'Submitting your order for review...';
   try {
+    const paymentMethod = checkoutForm.elements.paymentMethod.value;
     const formData = new FormData();
     formData.append('checkout', JSON.stringify({
       customerName: checkoutForm.elements.customerName.value.trim(),
       customerPhone: checkoutForm.elements.customerPhone.value.trim(),
+      paymentMethod,
       items: [{
         id: buyNowItem.id,
         formId: buyNowItem.formId,
@@ -122,7 +124,9 @@ checkoutForm.addEventListener('submit', async event => {
 
     orderSubmitted = true;
     checkoutForm.hidden = true;
-    checkoutStatus.textContent = `Order ${result.orderNumber} submitted for staff review. Payment is due in person.`;
+    checkoutStatus.textContent = paymentMethod === 'GCash'
+      ? `Order ${result.orderNumber} submitted for staff review. Payment is not automatically verified yet.`
+      : `Order ${result.orderNumber} submitted for staff review. Payment is due in person.`;
     try {
       await window.PrintEaseCart.clearBuyNow(itemId);
     } catch (error) {

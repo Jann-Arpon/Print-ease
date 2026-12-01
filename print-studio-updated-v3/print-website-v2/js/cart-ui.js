@@ -147,6 +147,7 @@ if (checkoutForm) {
     checkoutButton.disabled = true;
     checkoutStatus.textContent = 'Submitting your order for review...';
     try {
+      const paymentMethod = checkoutForm.elements.paymentMethod.value;
       const items = await window.PrintEaseCart.getItems();
       if (!items.length) {
         throw new Error('Your cart is empty.');
@@ -156,6 +157,7 @@ if (checkoutForm) {
       formData.append('checkout', JSON.stringify({
         customerName: checkoutForm.elements.customerName.value.trim(),
         customerPhone: checkoutForm.elements.customerPhone.value.trim(),
+        paymentMethod,
         items: items.map(item => ({
           id: item.id,
           formId: item.formId,
@@ -186,7 +188,9 @@ if (checkoutForm) {
       await renderCartItems();
       await updateCartCount();
       checkoutForm.reset();
-      cartStatus.textContent = `Order ${result.orderNumber} submitted. It is pending staff review; payment is due in person.`;
+      cartStatus.textContent = paymentMethod === 'GCash'
+        ? `Order ${result.orderNumber} submitted for staff review. Payment is not automatically verified yet.`
+        : `Order ${result.orderNumber} submitted. It is pending staff review; payment is due in person.`;
       checkoutStatus.textContent = '';
     } catch (error) {
       console.error('Could not submit the order.', error);
