@@ -15,11 +15,11 @@ if (isCloudinaryConfigured()) {
   });
 }
 
-export const uploadOrderFile = (file, orderNumber, index) => new Promise((resolve, reject) => {
+export const uploadOrderFile = (file, uploadReference, index) => new Promise((resolve, reject) => {
   const resourceType = file.mimetype === 'application/pdf' ? 'raw' : 'image';
   const stream = cloudinary.uploader.upload_stream({
     folder: 'printease/orders',
-    public_id: `${orderNumber}/item-${index + 1}`,
+    public_id: `${uploadReference}/item-${index + 1}`,
     resource_type: resourceType,
     overwrite: false
   }, (error, result) => {

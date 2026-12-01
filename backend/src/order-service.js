@@ -269,17 +269,30 @@ const makeGuestPasswordHash = () => {
   return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
 };
 
-export const createPendingOrder = async ({ client, database, draft, orderNumber, uploadedAssets }) => {
+export const createPendingOrder = async ({ client, database, draft, uploadedAssets }) => {
   const orderId = new ObjectId();
   const userId = new ObjectId();
   const username = `guest-${randomUUID()}`;
   const passwordHash = makeGuestPasswordHash();
-  const orderDate = new Date();
   const totalAmount = centsToDecimal(draft.totalCents);
   const session = client.startSession();
+  let orderNumber;
 
   try {
     await session.withTransaction(async () => {
+      const sequenceCollection = database.collection('OrderSequence');
+      await sequenceCollection.updateOne(
+        { _id: 'main' },
+        { $inc: { value: 1 } },
+        { session }
+      );
+      const sequence = await sequenceCollection.findOne({ _id: 'main' }, { session });
+      if (!Number.isSafeInteger(sequence?.value) || sequence.value < 1) {
+        throw new OrderError('Could not generate an order number.', 500);
+      }
+      orderNumber = `PE-${String(sequence.value).padStart(2, '0')}`;
+
+      const orderDate = new Date();
       await database.collection('User').insertOne({
         _id: userId,
         FullName: draft.customerName,
@@ -355,10 +368,13 @@ export const createPendingOrder = async ({ client, database, draft, orderNumber,
 };
 
 export const listAdminOrders = async (database, status) => {
+  const orderFilter = status === 'Rejected'
+    ? { OrderStatus: 'Cancelled', RejectedAt: { $exists: true } }
+    : status === 'Queued'
+      ? { OrderStatus: { $in: ['Queued', 'Processing', 'Ready for Pickup'] } }
+      : { OrderStatus: status };
   const orders = await database.collection('Orders')
-    .find(status === 'Rejected'
-      ? { OrderStatus: 'Cancelled', RejectedAt: { $exists: true } }
-      : { OrderStatus: status })
+    .find(orderFilter)
     .sort({ OrderDate: 1 })
     .limit(100)
     .toArray();
@@ -485,6 +501,85 @@ export const acceptPendingOrder = async ({ client, database, orderId, adminUsern
   }
 
   return { status: 'Queued', queuePosition };
+};
+
+export const advanceProductionOrder = async ({
+  client,
+  database,
+  orderId,
+  nextStatus,
+  adminUsername
+}) => {
+  const transitions = {
+    Processing: {
+      currentStatus: 'Queued',
+      queueStatus: 'Processing',
+      timestampField: 'ProcessingAt',
+      actorField: 'ProcessingBy'
+    },
+    'Ready for Pickup': {
+      currentStatus: 'Processing',
+      queueStatus: 'Processing',
+      timestampField: 'ReadyForPickupAt',
+      actorField: 'ReadyForPickupBy'
+    },
+    Completed: {
+      currentStatus: 'Ready for Pickup',
+      queueStatus: 'Completed',
+      timestampField: 'CompletedAt',
+      actorField: 'CompletedBy'
+    }
+  };
+  const transition = transitions[nextStatus];
+  if (!transition) {
+    throw new OrderError('Choose a valid next production status.');
+  }
+
+  const session = client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const order = await database.collection('Orders').findOne({
+        _id: orderId,
+        OrderStatus: transition.currentStatus
+      }, { session });
+      if (!order) {
+        const exists = await database.collection('Orders').findOne({ _id: orderId }, { session });
+        throw new OrderError(
+          exists ? `This order cannot move to ${nextStatus} from its current status.` : 'Order not found.',
+          exists ? 409 : 404
+        );
+      }
+
+      const updatedAt = new Date();
+      const update = await database.collection('Orders').updateOne(
+        { _id: orderId, OrderStatus: transition.currentStatus },
+        {
+          $set: {
+            OrderStatus: nextStatus,
+            [transition.timestampField]: updatedAt,
+            [transition.actorField]: adminUsername
+          }
+        },
+        { session }
+      );
+      if (update.modifiedCount !== 1) {
+        throw new OrderError('This order has already changed. Refresh the production queue.', 409);
+      }
+
+      const queueUpdate = await database.collection('Queue').updateOne(
+        { OrderID: orderId },
+        { $set: { QueueStatus: transition.queueStatus } },
+        { session }
+      );
+      if (queueUpdate.matchedCount !== 1) {
+        throw new OrderError('The production queue entry is missing for this order.', 409);
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return { status: nextStatus };
 };
 
 export const rejectPendingOrder = async ({ client, database, orderId, adminUsername }) => {

@@ -2,9 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Decimal128, ObjectId } from 'mongodb';
 import {
+  advanceProductionOrder,
   acceptPendingOrder,
   calculateTarpaulinUnitPriceCents,
+  createPendingOrder,
   deleteOrder,
+  listAdminOrders,
   prepareOrderDraft,
   rejectPendingOrder
 } from '../src/order-service.js';
@@ -113,6 +116,87 @@ test('checkout requires a reachable design file for every cart item', async () =
   );
 });
 
+test('new orders receive sequential PE order numbers inside their transaction', async () => {
+  const sequence = { value: 0 };
+  const orders = [];
+  const database = {
+    collection(name) {
+      if (name === 'OrderSequence') {
+        return {
+          async updateOne(filter, update, options) {
+            assert.deepEqual(filter, { _id: 'main' });
+            assert.deepEqual(update, { $inc: { value: 1 } });
+            assert.ok(options.session);
+            sequence.value += update.$inc.value;
+          },
+          async findOne(filter, options) {
+            assert.deepEqual(filter, { _id: 'main' });
+            assert.ok(options.session);
+            return sequence;
+          }
+        };
+      }
+      return {
+        async insertOne(document, options) {
+          assert.ok(options.session);
+          if (name === 'Orders') {
+            orders.push(document);
+          }
+        }
+      };
+    }
+  };
+  const client = {
+    startSession() {
+      return {
+        async withTransaction(operation) {
+          await operation();
+        },
+        async endSession() {}
+      };
+    }
+  };
+  const draft = {
+    customerName: 'Sample Customer',
+    customerPhone: '09171234567',
+    totalCents: 500,
+    items: [{
+      itemType: 'Printing',
+      printOptionId: null,
+      merchandiseId: null,
+      quantity: 1,
+      unitPriceCents: 500,
+      subtotalCents: 500,
+      productName: 'Paper printing',
+      options: {},
+      summary: [],
+      file: pdfFile
+    }]
+  };
+  const uploadedAssets = [{
+    secureUrl: 'https://example.test/design.pdf',
+    publicId: 'printease/orders/test-upload/item-1',
+    resourceType: 'raw'
+  }];
+
+  const firstOrder = await createPendingOrder({
+    client,
+    database,
+    draft,
+    uploadedAssets
+  });
+  const secondOrder = await createPendingOrder({
+    client,
+    database,
+    draft,
+    uploadedAssets
+  });
+
+  assert.equal(firstOrder.orderNumber, 'PE-01');
+  assert.equal(secondOrder.orderNumber, 'PE-02');
+  assert.deepEqual(orders.map(order => order.OrderNumber), ['PE-01', 'PE-02']);
+});
+
 test('accepting a pending order adds it to the queue exactly once', async () => {
   const orderId = new ObjectId();
   const state = {
@@ -184,6 +268,113 @@ test('accepting a pending order adds it to the queue exactly once', async () => 
     error => error.statusCode === 409
   );
   assert.equal(state.queue.length, 1);
+});
+
+test('production status advances in order and updates the queue entry', async () => {
+  const orderId = new ObjectId();
+  const state = {
+    order: { _id: orderId, OrderStatus: 'Queued' },
+    queue: { OrderID: orderId, QueueStatus: 'Waiting' }
+  };
+  const database = {
+    collection(name) {
+      if (name === 'Orders') {
+        return {
+          async findOne(filter) {
+            return filter.OrderStatus
+              ? state.order.OrderStatus === filter.OrderStatus ? state.order : null
+              : state.order;
+          },
+          async updateOne(filter, update) {
+            if (state.order.OrderStatus !== filter.OrderStatus) {
+              return { matchedCount: 0, modifiedCount: 0 };
+            }
+            Object.assign(state.order, update.$set);
+            return { matchedCount: 1, modifiedCount: 1 };
+          }
+        };
+      }
+      if (name === 'Queue') {
+        return {
+          async updateOne(filter, update) {
+            if (!state.queue.OrderID.equals(filter.OrderID)) {
+              return { matchedCount: 0, modifiedCount: 0 };
+            }
+            const changed = state.queue.QueueStatus !== update.$set.QueueStatus;
+            Object.assign(state.queue, update.$set);
+            return { matchedCount: 1, modifiedCount: Number(changed) };
+          }
+        };
+      }
+      throw new Error(`Unexpected collection: ${name}`);
+    }
+  };
+  const client = {
+    startSession() {
+      return {
+        async withTransaction(operation) {
+          await operation();
+        },
+        async endSession() {}
+      };
+    }
+  };
+
+  const stages = [
+    { status: 'Processing', queue: 'Processing' },
+    { status: 'Ready for Pickup', queue: 'Processing' },
+    { status: 'Completed', queue: 'Completed' }
+  ];
+  for (const stage of stages) {
+    const result = await advanceProductionOrder({
+      client,
+      database,
+      orderId,
+      nextStatus: stage.status,
+      adminUsername: 'admin'
+    });
+    assert.equal(result.status, stage.status);
+    assert.equal(state.order.OrderStatus, stage.status);
+    assert.equal(state.queue.QueueStatus, stage.queue);
+  }
+  assert.ok(state.order.ProcessingAt instanceof Date);
+  assert.equal(state.order.CompletedBy, 'admin');
+  await assert.rejects(
+    advanceProductionOrder({
+      client,
+      database,
+      orderId,
+      nextStatus: 'Processing',
+      adminUsername: 'admin'
+    }),
+    error => error.statusCode === 409
+  );
+});
+
+test('production queue includes queued, processing, and ready-for-pickup orders', async () => {
+  let query;
+  const database = {
+    collection(name) {
+      if (name !== 'Orders') {
+        throw new Error(`Unexpected collection: ${name}`);
+      }
+      return {
+        find(filter) {
+          query = filter;
+          return {
+            sort() { return this; },
+            limit() { return this; },
+            async toArray() { return []; }
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(await listAdminOrders(database, 'Queued'), []);
+  assert.deepEqual(query, {
+    OrderStatus: { $in: ['Queued', 'Processing', 'Ready for Pickup'] }
+  });
 });
 
 test('rejecting an order marks it rejected without deleting its record', async () => {

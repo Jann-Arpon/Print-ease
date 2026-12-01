@@ -3,8 +3,8 @@
 The backend keeps database and Cloudinary credentials out of the browser. It
 creates guest checkout orders as `Pending`; an authenticated admin can accept
 an order into the production `Queue`. Checkout is disabled until Cloudinary is
-configured and admin credentials are set, so files are stored and staff can
-review new orders.
+configured and an active admin account exists in MongoDB, so files are stored
+and staff can review new orders.
 
 ## Run locally
 
@@ -12,8 +12,11 @@ review new orders.
 2. From this directory, install dependencies with `npm install`.
 3. Set `MONGODB_URI` and `MONGODB_DATABASE` in `.env`. Keep `.env` private and
    never commit or share it.
-4. Set both `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`. Credentials are
-   only checked by the backend, never embedded in the site.
+4. Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`, then run
+   `npm run admin:create` to create the initial MongoDB admin account. The
+   password is stored as a salted hash in `AdminUsers`; remove both variables
+   from `.env` after the command succeeds. To add another admin, set new
+   values and run the command again.
 5. Add your Cloudinary cloud name, API key, and API secret to `.env`.
 6. Run `npm run seed:catalog` once to add the custom tarpaulin price to the
    `Merchandise` collection.
@@ -24,6 +27,14 @@ review new orders.
 with a 50 MB combined limit per order.
 Checkout saves `Pending` orders with `Pay in Person` / `Unpaid`; accepting an
 order changes its status to `Queued` and creates a `Waiting` queue entry.
+New orders receive sequential order numbers such as `PE-01` and `PE-02`; existing
+order numbers are preserved.
+From the production queue, staff can advance orders through `Processing`,
+`Ready for Pickup`, and `Completed`. The order and queue status updates are
+saved together in a MongoDB transaction.
+The admin panel's Inventory tab reads `InventoryItem` records and lets staff
+add, edit, or remove items. Stock quantity and reorder level must be
+non-negative whole numbers; each successful add or edit updates `LastUpdated`.
 Rejecting a pending order uses the existing `Cancelled` database status with
 rejection metadata, and appears as `Rejected` in the admin panel. This avoids
 requiring extra MongoDB validator privileges. Permanently deleting an order removes its database records,

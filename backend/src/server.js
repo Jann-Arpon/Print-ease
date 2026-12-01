@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import express from 'express';
@@ -8,8 +8,10 @@ import MongoStore from 'connect-mongo';
 import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { MongoClient, ObjectId } from 'mongodb';
+import { verifyAdminPassword } from './admin-auth.js';
 import {
   acceptPendingOrder,
+  advanceProductionOrder,
   createPendingOrder,
   deleteOrder,
   listAdminOrders,
@@ -22,6 +24,13 @@ import {
   isCloudinaryConfigured,
   uploadOrderFile
 } from './cloudinary-service.js';
+import {
+  createInventoryItem,
+  deleteInventoryItem,
+  InventoryError,
+  listInventoryItems,
+  updateInventoryItem
+} from './inventory-service.js';
 
 const requiredEnvironmentVariable = name => {
   const value = process.env[name];
@@ -29,13 +38,6 @@ const requiredEnvironmentVariable = name => {
     throw new Error(`Missing required environment variable: ${name}`);
   }
   return value;
-};
-
-const safeEqual = (candidate, expected) => {
-  const candidateBuffer = Buffer.from(candidate);
-  const expectedBuffer = Buffer.from(expected);
-  return candidateBuffer.length === expectedBuffer.length
-    && timingSafeEqual(candidateBuffer, expectedBuffer);
 };
 
 const verifyFileSignature = file => {
@@ -76,6 +78,21 @@ const start = async () => {
   await database.collection('QueueSequence').updateOne(
     { _id: 'main' },
     { $setOnInsert: { value: lastQueueEntry?.QueuePosition || 0 } },
+    { upsert: true }
+  );
+  const existingNumberedOrders = await database.collection('Orders')
+    .find({ OrderNumber: /^PE-\d+$/ }, { projection: { OrderNumber: 1 } })
+    .toArray();
+  const highestOrderNumber = existingNumberedOrders.reduce((highest, order) => {
+    const sequence = Number(order.OrderNumber.slice(3));
+    if (!Number.isSafeInteger(sequence)) {
+      throw new Error('An existing sequential order number exceeds the safe range.');
+    }
+    return Math.max(highest, sequence);
+  }, 0);
+  await database.collection('OrderSequence').updateOne(
+    { _id: 'main' },
+    { $max: { value: highestOrderNumber } },
     { upsert: true }
   );
 
@@ -132,30 +149,35 @@ const start = async () => {
     response.json({ status: 'ok', database: 'connected' });
   });
 
-  app.get('/api/checkout/status', (_request, response) => {
+  app.get('/api/checkout/status', async (_request, response) => {
     const uploadsAvailable = isCloudinaryConfigured();
-    const adminAvailable = Boolean(process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD);
+    const adminAvailable = Boolean(await database.collection('AdminUsers').findOne(
+      { IsActive: { $ne: false } },
+      { projection: { _id: 1 } }
+    ));
     const available = uploadsAvailable && adminAvailable;
     response.json({
       available,
       message: available ? '' : !uploadsAvailable
         ? 'Checkout will be available after Cloudinary uploads are configured.'
-        : 'Set ADMIN_USERNAME and ADMIN_PASSWORD in backend/.env before accepting orders.'
+        : 'Create an admin account with npm run admin:create before accepting orders.'
     });
   });
 
   app.post('/api/admin/login', loginLimiter, async (request, response) => {
-    const expectedUsername = process.env.ADMIN_USERNAME;
-    const expectedPassword = process.env.ADMIN_PASSWORD;
     const { username, password } = request.body || {};
 
-    if (!expectedUsername || !expectedPassword) {
-      response.status(503).json({ error: 'Admin login is not configured on the server.' });
+    if (typeof username !== 'string' || typeof password !== 'string'
+      || username.length > 200 || password.length > 200) {
+      response.status(401).json({ error: 'Incorrect username or password.' });
       return;
     }
-    if (typeof username !== 'string' || typeof password !== 'string'
-      || username.length > 200 || password.length > 200
-      || !safeEqual(username, expectedUsername) || !safeEqual(password, expectedPassword)) {
+
+    const admin = await database.collection('AdminUsers').findOne({
+      Username: username,
+      IsActive: { $ne: false }
+    });
+    if (!admin || !await verifyAdminPassword(password, admin.PasswordHash)) {
       response.status(401).json({ error: 'Incorrect username or password.' });
       return;
     }
@@ -164,7 +186,7 @@ const start = async () => {
       request.session.regenerate(error => error ? reject(error) : resolve());
     });
     request.session.isAdmin = true;
-    request.session.adminUsername = expectedUsername;
+    request.session.adminUsername = admin.Username;
     await new Promise((resolve, reject) => {
       request.session.save(error => error ? reject(error) : resolve());
     });
@@ -195,10 +217,40 @@ const start = async () => {
     response.json({ authenticated: false });
   });
 
+  app.get('/api/admin/inventory', requireAdmin, async (_request, response) => {
+    response.json({ items: await listInventoryItems(database) });
+  });
+
+  app.post('/api/admin/inventory', requireAdmin, async (request, response) => {
+    const item = await createInventoryItem(database, request.body);
+    response.status(201).json({ item });
+  });
+
+  app.put('/api/admin/inventory/:itemId', requireAdmin, async (request, response) => {
+    if (!ObjectId.isValid(request.params.itemId)) {
+      response.status(400).json({ error: 'Invalid inventory item ID.' });
+      return;
+    }
+    const item = await updateInventoryItem(
+      database,
+      new ObjectId(request.params.itemId),
+      request.body
+    );
+    response.json({ item });
+  });
+
+  app.delete('/api/admin/inventory/:itemId', requireAdmin, async (request, response) => {
+    if (!ObjectId.isValid(request.params.itemId)) {
+      response.status(400).json({ error: 'Invalid inventory item ID.' });
+      return;
+    }
+    response.json(await deleteInventoryItem(database, new ObjectId(request.params.itemId)));
+  });
+
   app.get('/api/admin/orders', requireAdmin, async (request, response) => {
     const status = request.query.status;
-    if (!['Pending', 'Queued', 'Rejected'].includes(status)) {
-      response.status(400).json({ error: 'Choose Pending, Queued, or Rejected orders.' });
+    if (!['Pending', 'Queued', 'Completed', 'Rejected'].includes(status)) {
+      response.status(400).json({ error: 'Choose Pending, Queued, Completed, or Rejected orders.' });
       return;
     }
     response.json({ orders: await listAdminOrders(database, status) });
@@ -213,6 +265,21 @@ const start = async () => {
       client: mongoClient,
       database,
       orderId: new ObjectId(request.params.orderId),
+      adminUsername: request.session.adminUsername
+    });
+    response.json(result);
+  });
+
+  app.post('/api/admin/orders/:orderId/status', requireAdmin, async (request, response) => {
+    if (!ObjectId.isValid(request.params.orderId)) {
+      response.status(400).json({ error: 'Invalid order ID.' });
+      return;
+    }
+    const result = await advanceProductionOrder({
+      client: mongoClient,
+      database,
+      orderId: new ObjectId(request.params.orderId),
+      nextStatus: request.body?.status,
       adminUsername: request.session.adminUsername
     });
     response.json(result);
@@ -281,15 +348,14 @@ const start = async () => {
       }
 
       const draft = await prepareOrderDraft(database, checkout, files);
-      const orderNumber = `PE-${Date.now().toString(36).toUpperCase()}-${randomBytes(4).toString('hex').toUpperCase()}`;
+      const uploadReference = randomUUID();
       for (let index = 0; index < files.length; index += 1) {
-        uploadedAssets.push(await uploadOrderFile(files[index], orderNumber, index));
+        uploadedAssets.push(await uploadOrderFile(files[index], uploadReference, index));
       }
       const order = await createPendingOrder({
         client: mongoClient,
         database,
         draft,
-        orderNumber,
         uploadedAssets
       });
       response.status(201).json(order);
@@ -329,6 +395,10 @@ const start = async () => {
       return;
     }
     if (error instanceof OrderError) {
+      response.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    if (error instanceof InventoryError) {
       response.status(error.statusCode).json({ error: error.message });
       return;
     }

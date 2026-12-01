@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Review pending print orders and manage the production queue.">
+  <meta name="description" content="Manage print orders and inventory.">
   <title>Admin Panel | ALJ Print Services</title>
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/account-contact.css">
@@ -19,14 +19,72 @@
     </header>
 
     <main class="admin-main">
-      <h1>Order management</h1>
+      <h1>Admin panel</h1>
       <p class="admin-status" data-admin-status role="status" aria-live="polite">Checking staff session...</p>
-      <div class="admin-tabs" role="tablist" aria-label="Order status">
-        <button type="button" role="tab" aria-selected="true" data-order-tab="Pending">Pending review</button>
-        <button type="button" role="tab" aria-selected="false" data-order-tab="Queued">Production queue</button>
-        <button type="button" role="tab" aria-selected="false" data-order-tab="Rejected">Rejected</button>
+
+      <div class="admin-tabs admin-section-tabs" role="tablist" aria-label="Admin section">
+        <button type="button" role="tab" aria-selected="true" data-admin-section-tab="orders">Orders</button>
+        <button type="button" role="tab" aria-selected="false" data-admin-section-tab="inventory">Inventory</button>
       </div>
-      <section class="admin-orders" data-admin-orders aria-live="polite"></section>
+
+      <section data-admin-section-panel="orders">
+        <h2 class="admin-section-heading">Order management</h2>
+        <div class="admin-tabs" role="tablist" aria-label="Order status">
+          <button type="button" role="tab" aria-selected="true" data-order-tab="Pending">Pending review</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Queued">Production queue</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Completed">Completed</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Rejected">Rejected</button>
+        </div>
+        <section class="admin-orders" data-admin-orders aria-live="polite"></section>
+      </section>
+
+      <section data-admin-section-panel="inventory" hidden>
+        <div class="admin-inventory-heading">
+          <h2 class="admin-section-heading">Inventory management</h2>
+          <button class="admin-primary-button" type="button" data-inventory-add>Add inventory item</button>
+        </div>
+
+        <form class="admin-inventory-form" data-inventory-form hidden>
+          <h3 data-inventory-form-heading>Add inventory item</h3>
+          <label>
+            Item name
+            <input name="itemName" type="text" maxlength="120" required>
+          </label>
+          <label>
+            Category
+            <input name="itemCategory" type="text" list="inventory-categories" maxlength="60" required>
+            <datalist id="inventory-categories" data-inventory-categories></datalist>
+          </label>
+          <label>
+            Quantity in stock
+            <input name="quantityInStock" type="number" min="0" step="1" required>
+          </label>
+          <label>
+            Reorder level
+            <input name="reorderLevel" type="number" min="0" step="1" required>
+          </label>
+          <div class="admin-inventory-form-actions">
+            <button class="admin-primary-button" type="submit" data-inventory-save>Save item</button>
+            <button class="admin-secondary-button" type="button" data-inventory-cancel>Cancel</button>
+          </div>
+        </form>
+
+        <div class="admin-inventory-table-wrap">
+          <table class="admin-inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Category</th>
+                <th scope="col">In stock</th>
+                <th scope="col">Reorder at</th>
+                <th scope="col">Last updated</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-inventory-items></tbody>
+          </table>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
