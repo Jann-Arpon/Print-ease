@@ -24,6 +24,24 @@
       <p class="cart-storage-note">Your cart is saved on this device only.</p>
       <p class="cart-status" data-cart-status role="status" aria-live="polite">Loading your cart...</p>
       <div class="cart-items" data-cart-items></div>
+      <section class="checkout-panel" data-checkout-panel hidden aria-labelledby="checkoutTitle">
+        <h2 id="checkoutTitle">Checkout</h2>
+        <p>Orders are reviewed by staff before they enter the production queue. Pickup only; payment is due in person.</p>
+        <form class="checkout-form" data-checkout-form>
+          <label for="checkoutName">Your name
+            <input id="checkoutName" name="customerName" type="text" autocomplete="name" maxlength="100" required>
+          </label>
+          <label for="checkoutPhone">Phone number
+            <input id="checkoutPhone" name="customerPhone" type="tel" autocomplete="tel" maxlength="25" required>
+          </label>
+          <div class="checkout-payment-options" role="group" aria-label="Payment method">
+            <button class="checkout-payment-choice checkout-payment-choice--selected" type="button" aria-pressed="true">Pay in Person</button>
+            <button class="checkout-payment-choice" type="button" disabled>Pay Online <span>Coming soon</span></button>
+          </div>
+          <p class="checkout-status" data-checkout-status role="status" aria-live="polite">Checking order availability...</p>
+          <button class="checkout-submit" data-checkout-submit type="submit" disabled>Place order for review</button>
+        </form>
+      </section>
     </main>
 
     <footer class="site-footer">

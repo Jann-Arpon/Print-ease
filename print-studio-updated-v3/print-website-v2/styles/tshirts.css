@@ -193,7 +193,12 @@
   margin: 22px 0;
 }
 
-.tshirt-navigation,
+.tshirt-navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .tshirt-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -231,6 +236,15 @@
   padding: 10px 12px;
   color: #fff;
   background: #000;
+  cursor: pointer;
+}
+
+.tshirt-submit[data-add-to-cart] {
+  color: #000;
+  background: #fff;
+}
+
+.tshirt-submit:disabled {
   opacity: .5;
   cursor: not-allowed;
 }

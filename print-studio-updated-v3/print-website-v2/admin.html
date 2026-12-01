@@ -3,23 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Review pending print orders and manage the production queue.">
   <title>Admin Panel | ALJ Print Services</title>
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/account-contact.css">
+  <link rel="stylesheet" href="styles/admin.css">
   <script src="js/common.js" defer></script>
+  <script src="js/admin.js" defer></script>
 </head>
 <body>
   <div class="site-wrap">
     <header class="site-header">
       <a class="brand-lockup" href="index.html">ALJ PRINT SERVICES</a>
+      <button class="admin-logout" type="button" data-admin-logout>Log out</button>
     </header>
 
-    <main class="staff-main">
-      <section class="staff-content">
-        <h1>Admin panel</h1>
-        <p>The staff admin panel will be set up here.</p>
-        <a class="staff-home-link" href="index.html">Back to home</a>
-      </section>
+    <main class="admin-main">
+      <h1>Order management</h1>
+      <p class="admin-status" data-admin-status role="status" aria-live="polite">Checking staff session...</p>
+      <div class="admin-tabs" role="tablist" aria-label="Order status">
+        <button type="button" role="tab" aria-selected="true" data-order-tab="Pending">Pending review</button>
+        <button type="button" role="tab" aria-selected="false" data-order-tab="Queued">Production queue</button>
+        <button type="button" role="tab" aria-selected="false" data-order-tab="Rejected">Rejected</button>
+      </div>
+      <section class="admin-orders" data-admin-orders aria-live="polite"></section>
     </main>
 
     <footer class="site-footer">

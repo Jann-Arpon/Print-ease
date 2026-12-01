@@ -1,6 +1,11 @@
 const cartCountElements = [...document.querySelectorAll('[data-cart-count]')];
 const cartList = document.querySelector('[data-cart-items]');
 const cartStatus = document.querySelector('[data-cart-status]');
+const checkoutPanel = document.querySelector('[data-checkout-panel]');
+const checkoutForm = document.querySelector('[data-checkout-form]');
+const checkoutStatus = document.querySelector('[data-checkout-status]');
+const checkoutButton = document.querySelector('[data-checkout-submit]');
+let checkoutAvailable = false;
 
 const formatCartFileSize = bytes => bytes < 1024
   ? `${bytes} bytes`
@@ -20,6 +25,29 @@ const updateCartCount = async () => {
   }
 };
 
+const checkCheckoutAvailability = async () => {
+  if (!checkoutForm) {
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/checkout/status');
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Could not check checkout availability.');
+    }
+    checkoutAvailable = result.available === true;
+    checkoutButton.disabled = !checkoutAvailable;
+    checkoutStatus.textContent = result.message
+      || 'Your order will be reviewed by staff before entering the production queue.';
+  } catch (error) {
+    console.error('Could not check checkout availability.', error);
+    checkoutAvailable = false;
+    checkoutButton.disabled = true;
+    checkoutStatus.textContent = 'Start the Print-ease backend to place an order.';
+  }
+};
+
 const renderCartItems = async () => {
   if (!cartList) {
     return;
@@ -30,6 +58,10 @@ const renderCartItems = async () => {
 
   try {
     const items = await window.PrintEaseCart.getItems();
+    if (checkoutPanel) {
+      checkoutPanel.hidden = items.length === 0;
+      checkoutButton.disabled = !checkoutAvailable || items.length === 0;
+    }
     cartStatus.textContent = items.length
       ? `${items.length} ${items.length === 1 ? 'item' : 'items'} in your cart.`
       : 'Your cart is empty.';
@@ -105,6 +137,67 @@ const renderCartItems = async () => {
   }
 };
 
+if (checkoutForm) {
+  checkoutForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!checkoutForm.reportValidity()) {
+      return;
+    }
+
+    checkoutButton.disabled = true;
+    checkoutStatus.textContent = 'Submitting your order for review...';
+    try {
+      const items = await window.PrintEaseCart.getItems();
+      if (!items.length) {
+        throw new Error('Your cart is empty.');
+      }
+
+      const formData = new FormData();
+      formData.append('checkout', JSON.stringify({
+        customerName: checkoutForm.elements.customerName.value.trim(),
+        customerPhone: checkoutForm.elements.customerPhone.value.trim(),
+        items: items.map(item => ({
+          id: item.id,
+          formId: item.formId,
+          options: item.options,
+          summary: item.summary,
+          pdfPageCount: item.pdfPageCount,
+          file: {
+            name: item.file.name,
+            type: item.file.type,
+            size: item.file.size
+          }
+        }))
+      }));
+      items.forEach(item => {
+        formData.append('files', item.file.blob, item.file.name);
+      });
+
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        body: formData
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || 'Could not submit your order.');
+      }
+
+      await window.PrintEaseCart.clear();
+      await renderCartItems();
+      await updateCartCount();
+      checkoutForm.reset();
+      cartStatus.textContent = `Order ${result.orderNumber} submitted. It is pending staff review; payment is due in person.`;
+      checkoutStatus.textContent = '';
+    } catch (error) {
+      console.error('Could not submit the order.', error);
+      checkoutStatus.textContent = error.message || 'Could not submit your order. Please try again.';
+    } finally {
+      checkoutButton.disabled = !checkoutAvailable;
+    }
+  });
+}
+
 window.addEventListener('cart:updated', updateCartCount);
 updateCartCount();
 renderCartItems();
+checkCheckoutAvailability();
