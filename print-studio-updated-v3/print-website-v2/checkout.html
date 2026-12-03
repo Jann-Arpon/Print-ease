@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Review and submit a print order for staff review.">
+  <title>Checkout | ALJ Print Services</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/cart.css">
+  <script src="js/common.js" defer></script>
+  <script src="js/cart-storage.js" defer></script>
+  <script src="js/payment-method.js" defer></script>
+  <script src="js/buy-now.js" defer></script>
+</head>
+<body>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a class="brand-lockup" href="index.html">ALJ PRINT SERVICES</a>
+      <a class="cart-link" href="cart.html">View cart</a>
+    </header>
+
+    <main class="cart-main">
+      <a class="back-home" data-buy-now-cancel href="services.html">← Back to services</a>
+      <h1>Buy now</h1>
+      <p class="cart-storage-note">This design will be checked out by itself; items already in your cart are not included.</p>
+      <p class="cart-status" data-buy-now-status role="status" aria-live="polite">Loading your design...</p>
+      <div class="cart-items" data-buy-now-item></div>
+
+      <section class="checkout-panel" data-buy-now-panel hidden aria-labelledby="checkoutTitle">
+        <h2 id="checkoutTitle">Your details</h2>
+        <p>Staff will review the order before it enters the production queue. Online payment is not automatically verified yet.</p>
+        <form class="checkout-form" data-buy-now-form>
+          <label for="buyNowName">Your name
+            <input id="buyNowName" name="customerName" type="text" autocomplete="name" maxlength="100" required>
+          </label>
+          <label for="buyNowPhone">Phone number
+            <input id="buyNowPhone" name="customerPhone" type="tel" autocomplete="tel" maxlength="25" required>
+          </label>
+          <div class="checkout-payment-options" role="group" aria-label="Payment method">
+            <button class="checkout-payment-choice checkout-payment-choice--selected" type="button" data-payment-choice="Pay in Person" aria-pressed="true">Pay in Person</button>
+            <button class="checkout-payment-choice" type="button" data-payment-choice="GCash" aria-pressed="false">Pay Online <span>InstaPay QR</span></button>
+          </div>
+          <input type="hidden" name="paymentMethod" value="Pay in Person" data-payment-method>
+          <p class="checkout-status" data-buy-now-checkout-status role="status" aria-live="polite">Checking order availability...</p>
+          <button class="checkout-submit" data-buy-now-submit type="submit" disabled>Place order for review</button>
+        </form>
+      </section>
+      <div class="payment-qr-overlay" data-payment-qr-dialog role="dialog" aria-modal="true" aria-labelledby="paymentQrTitle" aria-describedby="paymentQrDescription" hidden>
+        <section class="payment-qr-panel">
+          <h2 id="paymentQrTitle">Pay online with InstaPay</h2>
+          <p id="paymentQrDescription">Scan this QR code to pay. Payment is not automatically verified yet.</p>
+          <img class="payment-qr-image" src="assets/instapay-qr.png" alt="InstaPay QR code for payment">
+          <button class="checkout-submit payment-qr-done" type="button" data-payment-qr-done>Done</button>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <a href="services.html" class="footer-back-link">← ALL SERVICES</a>
+      <span>© <span data-year></span> ALJ PRINT SERVICES</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -65,7 +65,7 @@
 }
 
 .tshirt-choice-list--two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
 }
 
 .tshirt-choice {
@@ -93,6 +93,27 @@
 
 .tshirt-choice:has(input:checked) input {
   accent-color: #fff;
+}
+
+.tshirt-quantity {
+  display: block;
+  margin-top: 28px;
+  font-weight: bold;
+}
+
+.tshirt-quantity input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #000;
+  background: #fff;
+}
+
+.tshirt-price-total {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: bold;
 }
 
 .tshirt-inspiration {
@@ -172,7 +193,12 @@
   margin: 22px 0;
 }
 
-.tshirt-navigation,
+.tshirt-navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .tshirt-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -210,6 +236,15 @@
   padding: 10px 12px;
   color: #fff;
   background: #000;
+  cursor: pointer;
+}
+
+.tshirt-submit[data-add-to-cart] {
+  color: #000;
+  background: #fff;
+}
+
+.tshirt-submit:disabled {
   opacity: .5;
   cursor: not-allowed;
 }
@@ -219,6 +254,25 @@
   border: 1px solid #000;
   font-size: 14px;
 }
+
+.tshirt-color-choice {
+  min-height: 68px;
+}
+
+.tshirt-color-swatch {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border: 2px solid #777;
+  border-radius: 50%;
+}
+
+.tshirt-color-swatch--white { background: #fff; }
+.tshirt-color-swatch--black { background: #000; }
+.tshirt-color-swatch--maroon { background: #800000; }
+.tshirt-color-swatch--blue { background: #1e5aa8; }
+.tshirt-color-swatch--yellow { background: #ffd400; }
+.tshirt-color-swatch--green { background: #228b22; }
 
 @media (max-width: 600px) {
   .page-tshirts .services-main--simple {

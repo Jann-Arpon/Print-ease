@@ -4,9 +4,6 @@ const guestOrderForm = document.querySelector(
 
 if (guestOrderForm) {
   const guestIdKey = 'aljPrintGuestId';
-  const guestNotice = document.createElement('p');
-  guestNotice.className = 'guest-session-note';
-  guestNotice.setAttribute('role', 'status');
 
   const createGuestId = () => {
     if (window.crypto.randomUUID) {
@@ -33,21 +30,7 @@ if (guestOrderForm) {
 
     window.printEaseGuestId = guestId;
     guestOrderForm.dataset.guestId = guestId;
-
-    const idLabel = document.createElement('span');
-    idLabel.textContent = 'Guest ID for this browser: ';
-    const idValue = document.createElement('code');
-    idValue.textContent = guestId;
-    const note = document.createElement('span');
-    note.textContent = ' — stored only on this device; this is not a secure login or submitted order.';
-    guestNotice.append(idLabel, idValue, note);
   } catch (error) {
     console.error('Could not create or save a guest ID.', error);
-    guestNotice.textContent = 'Guest ID unavailable: this browser could not generate or save an ID.';
-  }
-
-  const orderMain = document.querySelector('.services-main');
-  if (orderMain) {
-    orderMain.insertBefore(guestNotice, orderMain.firstChild);
   }
 }

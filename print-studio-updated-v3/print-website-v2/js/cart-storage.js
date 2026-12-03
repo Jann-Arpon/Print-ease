@@ -1,21 +1,28 @@
 const cartDatabaseName = 'aljPrintEaseCart';
 const cartStoreName = 'items';
+const buyNowStoreName = 'buy-now';
 
 const openCartDatabase = () => new Promise((resolve, reject) => {
-  const request = window.indexedDB.open(cartDatabaseName, 1);
+  const request = window.indexedDB.open(cartDatabaseName, 2);
 
   request.onupgradeneeded = () => {
-    request.result.createObjectStore(cartStoreName, { keyPath: 'id' });
+    const database = request.result;
+    if (!database.objectStoreNames.contains(cartStoreName)) {
+      database.createObjectStore(cartStoreName, { keyPath: 'id' });
+    }
+    if (!database.objectStoreNames.contains(buyNowStoreName)) {
+      database.createObjectStore(buyNowStoreName, { keyPath: 'id' });
+    }
   };
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error || new Error('Could not open the local cart.'));
 });
 
-const runCartTransaction = async (mode, operation) => {
+const runCartTransaction = async (mode, operation, storeName = cartStoreName) => {
   const database = await openCartDatabase();
 
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(cartStoreName, mode);
+    const transaction = database.transaction(storeName, mode);
     let result;
 
     transaction.oncomplete = () => {
@@ -31,7 +38,7 @@ const runCartTransaction = async (mode, operation) => {
       reject(transaction.error || new Error('The local cart update was interrupted.'));
     };
 
-    const request = operation(transaction.objectStore(cartStoreName));
+    const request = operation(transaction.objectStore(storeName));
     if (request) {
       request.onsuccess = () => {
         result = request.result;
@@ -50,13 +57,15 @@ const createCartItemId = () => {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 };
 
+const createStoredItem = item => ({
+  ...item,
+  id: createCartItemId(),
+  addedAt: new Date().toISOString()
+});
+
 window.PrintEaseCart = Object.freeze({
   addItem(item) {
-    const storedItem = {
-      ...item,
-      id: createCartItemId(),
-      addedAt: new Date().toISOString()
-    };
+    const storedItem = createStoredItem(item);
     return runCartTransaction('readwrite', store => store.add(storedItem)).then(() => storedItem);
   },
   getItems() {
@@ -64,5 +73,19 @@ window.PrintEaseCart = Object.freeze({
   },
   removeItem(id) {
     return runCartTransaction('readwrite', store => store.delete(id));
+  },
+  clear() {
+    return runCartTransaction('readwrite', store => store.clear());
+  },
+  saveBuyNow(item) {
+    const storedItem = createStoredItem(item);
+    return runCartTransaction('readwrite', store => store.add(storedItem), buyNowStoreName)
+      .then(() => storedItem);
+  },
+  getBuyNow(id) {
+    return runCartTransaction('readonly', store => store.get(id), buyNowStoreName);
+  },
+  clearBuyNow(id) {
+    return runCartTransaction('readwrite', store => store.delete(id), buyNowStoreName);
   }
 });

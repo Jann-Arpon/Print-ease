@@ -1,0 +1,62 @@
+# Print-ease checkout and staff API
+
+The backend keeps database and Cloudinary credentials out of the browser. It
+creates guest checkout orders as `Pending`; an authenticated admin can accept
+an order into the production `Queue`. Checkout is disabled until Cloudinary is
+configured and an active admin account exists in MongoDB, so files are stored
+and staff can review new orders.
+
+## Run locally
+
+1. Install Node.js 20 or newer.
+2. From this directory, install dependencies with `npm install`.
+3. Set `MONGODB_URI` and `MONGODB_DATABASE` in `.env`. Keep `.env` private and
+   never commit or share it.
+4. Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`, then run
+   `npm run admin:create` to create the initial MongoDB admin account. The
+   password is stored as a salted hash in `AdminUsers`; remove both variables
+   from `.env` after the command succeeds. To add another admin, set new
+   values and run the command again.
+5. Add your Cloudinary cloud name, API key, and API secret to `.env`.
+6. Run `npm run seed:catalog` once to add the custom tarpaulin price to the
+   `Merchandise` collection.
+7. Run `npm run dev` and open `http://localhost:3000/cart.html` or
+   `http://localhost:3000/login.html`.
+
+`/api/health` confirms MongoDB connectivity. Each upload is limited to 20 MB,
+with a 50 MB combined limit per order.
+Checkout saves `Pending` orders with `Unpaid` payment status; accepting an
+order changes its status to `Queued` and creates a `Waiting` queue entry.
+Payment method is recorded as `Pay in Person` or `GCash`.
+New orders receive sequential order numbers such as `PE-01` and `PE-02`; existing
+order numbers are preserved.
+From the production queue, staff can advance orders through `Processing`,
+`Ready for Pickup`, and `Completed`. The order and queue status updates are
+saved together in a MongoDB transaction.
+The admin panel's Inventory tab reads `InventoryItem` records and lets staff
+add, edit, or remove items. Stock quantity and reorder level must be
+non-negative whole numbers; each successful add or edit updates `LastUpdated`.
+Rejecting a pending order uses the existing `Cancelled` database status with
+rejection metadata, and appears as `Rejected` in the admin panel. This avoids
+requiring extra MongoDB validator privileges. Permanently deleting an order removes its database records,
+queue entry, and guest customer when no other orders reference them. Uploaded
+Cloudinary files are deleted too; any Cloudinary cleanup failures are reported
+in the admin panel.
+
+The local session secret is generated at startup if `SESSION_SECRET` is blank,
+which signs out admins after a server restart. Set a stable random secret in
+production and serve the app over HTTPS.
+
+On paper, tarp, and T-shirt order pages, `Print Now` opens direct checkout for
+that single design; `Add To Cart` keeps the multi-item cart flow. Both create
+orders for staff review. `Pay Online` displays the provided InstaPay QR code;
+the order is recorded as `GCash` / `Unpaid` because the site cannot verify
+payments until an API is integrated. The QR overlay's `Done` button only closes
+the overlay and does not confirm or mark a payment as paid.
+
+## Order-service modules
+
+Order logic is split by responsibility: `order-checkout.js` validates and
+prices checkout drafts, `order-persistence.js` creates orders transactionally,
+and `order-management.js` handles admin order queries and status changes.
+`order-service.js` re-exports these functions to keep existing imports stable.

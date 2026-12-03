@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles/cart.css">
   <script src="js/common.js" defer></script>
   <script src="js/cart-storage.js" defer></script>
+  <script src="js/payment-method.js" defer></script>
   <script src="js/cart-ui.js" defer></script>
 </head>
 <body>
@@ -21,9 +22,36 @@
     <main class="cart-main">
       <a class="back-home" href="services.html">← Back to services</a>
       <h1>Your cart</h1>
-      <p class="cart-storage-note">Cart items and design files are stored only in this browser on this device. This is not an order or checkout.</p>
+      <p class="cart-storage-note">Your cart is saved on this device only.</p>
       <p class="cart-status" data-cart-status role="status" aria-live="polite">Loading your cart...</p>
       <div class="cart-items" data-cart-items></div>
+      <section class="checkout-panel" data-checkout-panel hidden aria-labelledby="checkoutTitle">
+        <h2 id="checkoutTitle">Checkout</h2>
+        <p>Orders are reviewed by staff before they enter the production queue. Online payment is not automatically verified yet.</p>
+        <form class="checkout-form" data-checkout-form>
+          <label for="checkoutName">Your name
+            <input id="checkoutName" name="customerName" type="text" autocomplete="name" maxlength="100" required>
+          </label>
+          <label for="checkoutPhone">Phone number
+            <input id="checkoutPhone" name="customerPhone" type="tel" autocomplete="tel" maxlength="25" required>
+          </label>
+          <div class="checkout-payment-options" role="group" aria-label="Payment method">
+            <button class="checkout-payment-choice checkout-payment-choice--selected" type="button" data-payment-choice="Pay in Person" aria-pressed="true">Pay in Person</button>
+            <button class="checkout-payment-choice" type="button" data-payment-choice="GCash" aria-pressed="false">Pay Online <span>InstaPay QR</span></button>
+          </div>
+          <input type="hidden" name="paymentMethod" value="Pay in Person" data-payment-method>
+          <p class="checkout-status" data-checkout-status role="status" aria-live="polite">Checking order availability...</p>
+          <button class="checkout-submit" data-checkout-submit type="submit" disabled>Place order for review</button>
+        </form>
+      </section>
+      <div class="payment-qr-overlay" data-payment-qr-dialog role="dialog" aria-modal="true" aria-labelledby="paymentQrTitle" aria-describedby="paymentQrDescription" hidden>
+        <section class="payment-qr-panel">
+          <h2 id="paymentQrTitle">Pay online with InstaPay</h2>
+          <p id="paymentQrDescription">Scan this QR code to pay. Payment is not automatically verified yet.</p>
+          <img class="payment-qr-image" src="assets/instapay-qr.png" alt="InstaPay QR code for payment">
+          <button class="checkout-submit payment-qr-done" type="button" data-payment-qr-done>Done</button>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer">
