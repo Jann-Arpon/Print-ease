@@ -121,7 +121,12 @@ const renderCartItems = async () => {
       ? `${items.length} ${items.length === 1 ? 'item' : 'items'} in your cart.`
       : 'Your cart is empty.';
 
-    items.forEach(item => {
+    for (const item of items) {
+      const fileAnalysis = item.file.analysis || await window.PrintEaseDesignFiles.analyze(
+        item.file.blob,
+        item.formId,
+        item.options
+      );
       const card = document.createElement('article');
       card.className = 'cart-item';
 
@@ -147,8 +152,25 @@ const renderCartItems = async () => {
       fileLabel.textContent = `Design file: ${item.file.name} (${formatCartFileSize(item.file.size)})`;
       card.append(fileLabel);
 
+      const fileCheck = document.createElement('div');
+      fileCheck.className = 'design-file-check cart-design-file-check';
+      window.PrintEaseDesignFiles.renderCheck(fileCheck, fileAnalysis);
+      card.append(fileCheck);
+
       const actions = document.createElement('div');
       actions.className = 'cart-item-actions';
+
+      const previewButton = document.createElement('button');
+      previewButton.className = 'cart-action-button';
+      previewButton.type = 'button';
+      previewButton.textContent = 'Preview design';
+      previewButton.addEventListener('click', () => {
+        window.PrintEaseDesignFiles.showPreview(
+          item.file.blob,
+          item.file.name,
+          item.file.type
+        );
+      });
 
       const downloadButton = document.createElement('button');
       downloadButton.className = 'cart-action-button';
@@ -180,10 +202,10 @@ const renderCartItems = async () => {
         }
       });
 
-      actions.append(downloadButton, removeButton);
+      actions.append(previewButton, downloadButton, removeButton);
       card.append(actions);
       cartList.append(card);
-    });
+    }
     await updateCartCount();
   } catch (error) {
     console.error('Could not load the local cart.', error);

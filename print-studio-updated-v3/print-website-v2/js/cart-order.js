@@ -86,6 +86,7 @@ if (cartOrderForm) {
         : 'Preparing direct checkout...';
 
       try {
+        const analysis = await window.PrintEaseDesignFiles.analyze(file, cartOrderForm);
         const orderItem = {
           productName,
           formId: cartOrderForm.id,
@@ -96,7 +97,8 @@ if (cartOrderForm) {
             name: file.name,
             type: file.type || 'application/octet-stream',
             size: file.size,
-            blob: file
+            blob: file,
+            analysis
           }
         };
         if (destination === 'cart') {

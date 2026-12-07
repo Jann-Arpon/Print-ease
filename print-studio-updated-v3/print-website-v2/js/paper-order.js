@@ -245,23 +245,18 @@ if (paperOrder) {
       return;
     }
 
-    if (!window.pdfjsLib) {
-      paperFileStatus.textContent = 'PDF page counting is unavailable. Check your internet connection and reload this page.';
-      return;
-    }
-
     paperFileStatus.textContent = 'Reading PDF pages...';
 
     try {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      const data = new Uint8Array(await file.arrayBuffer());
-      const pdf = await window.pdfjsLib.getDocument({ data }).promise;
-      const pageCount = pdf.numPages;
-      await pdf.destroy();
+      const analysis = await window.PrintEaseDesignFiles.analyze(file, paperForm);
       if (requestId !== pdfReadRequest) {
         return;
       }
-      pdfPageCount = pageCount;
+      if (!analysis.pageCount) {
+        paperFileStatus.textContent = 'Could not read this PDF. Try another PDF file.';
+        return;
+      }
+      pdfPageCount = analysis.pageCount;
       paperFileStatus.textContent = `${pdfPageCount} ${pdfPageCount === 1 ? 'page' : 'pages'} detected.`;
       updatePaperFileDetails();
     } catch (error) {

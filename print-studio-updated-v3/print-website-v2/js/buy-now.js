@@ -15,7 +15,7 @@ const formatFileSize = bytes => bytes < 1024
   ? `${bytes} bytes`
   : `${(bytes / 1024).toFixed(1)} KB`;
 
-const renderItem = item => {
+const renderItem = (item, analysis) => {
   const card = document.createElement('article');
   card.className = 'cart-item';
 
@@ -40,6 +40,27 @@ const renderItem = item => {
   fileLabel.className = 'cart-item-file';
   fileLabel.textContent = `Design file: ${item.file.name} (${formatFileSize(item.file.size)})`;
   card.append(fileLabel);
+
+  const fileCheck = document.createElement('div');
+  fileCheck.className = 'design-file-check cart-design-file-check';
+  window.PrintEaseDesignFiles.renderCheck(fileCheck, analysis);
+  card.append(fileCheck);
+
+  const previewButton = document.createElement('button');
+  previewButton.className = 'cart-action-button';
+  previewButton.type = 'button';
+  previewButton.textContent = 'Preview design';
+  previewButton.addEventListener('click', () => {
+    window.PrintEaseDesignFiles.showPreview(
+      item.file.blob,
+      item.file.name,
+      item.file.type
+    );
+  });
+  const actions = document.createElement('div');
+  actions.className = 'cart-item-actions';
+  actions.append(previewButton);
+  card.append(actions);
   itemContainer.replaceChildren(card);
 };
 
@@ -74,7 +95,12 @@ const initialize = async () => {
       return;
     }
 
-    renderItem(buyNowItem);
+    const analysis = buyNowItem.file.analysis || await window.PrintEaseDesignFiles.analyze(
+      buyNowItem.file.blob,
+      buyNowItem.formId,
+      buyNowItem.options
+    );
+    renderItem(buyNowItem, analysis);
     pageStatus.textContent = '';
     checkoutPanel.hidden = false;
     await checkCheckoutAvailability();
