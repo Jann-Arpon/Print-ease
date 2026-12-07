@@ -24,6 +24,10 @@ export const uploadOrderFile = (file, uploadReference, index) => new Promise((re
     overwrite: false
   }, (error, result) => {
     if (error) {
+      console.error('Cloudinary rejected an order-file upload.', {
+        httpCode: error.http_code,
+        message: error.message
+      });
       reject(new Error('Cloudinary could not store one of the design files.'));
       return;
     }
