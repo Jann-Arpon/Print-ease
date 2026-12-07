@@ -1,12 +1,66 @@
 const cartCountElements = [...document.querySelectorAll('[data-cart-count]')];
 const cartList = document.querySelector('[data-cart-items]');
 const cartStatus = document.querySelector('[data-cart-status]');
+const savedOrdersList = document.querySelector('[data-saved-orders]');
+const savedOrdersStatus = document.querySelector('[data-saved-orders-status]');
 const checkoutPanel = document.querySelector('[data-checkout-panel]');
 const checkoutForm = document.querySelector('[data-checkout-form]');
 const checkoutStatus = document.querySelector('[data-checkout-status]');
 const checkoutButton = document.querySelector('[data-checkout-submit]');
 let checkoutAvailable = false;
 let orderSubmitted = false;
+
+const renderSavedOrders = () => {
+  if (!savedOrdersList) {
+    return;
+  }
+
+  savedOrdersList.replaceChildren();
+  try {
+    const orders = window.PrintEaseOrderTracking.getOrders();
+    if (!orders.length) {
+      savedOrdersStatus.textContent = 'No saved orders yet. Orders you place will appear here.';
+      return;
+    }
+
+    savedOrdersStatus.textContent = `${orders.length} saved ${orders.length === 1 ? 'order' : 'orders'}.`;
+    orders.forEach(order => {
+      const card = document.createElement('article');
+      card.className = 'saved-order-card';
+
+      const heading = document.createElement('h3');
+      heading.textContent = order.orderNumber;
+      const actions = document.createElement('div');
+      actions.className = 'saved-order-actions';
+
+      const trackingLink = document.createElement('a');
+      trackingLink.className = 'cart-action-button';
+      trackingLink.href = `track-order.html#${encodeURIComponent(order.trackingToken)}`;
+      trackingLink.textContent = 'Check status';
+
+      const removeButton = document.createElement('button');
+      removeButton.className = 'cart-action-button cart-action-button--secondary';
+      removeButton.type = 'button';
+      removeButton.textContent = 'Remove saved link';
+      removeButton.addEventListener('click', () => {
+        try {
+          window.PrintEaseOrderTracking.removeOrder(order.orderNumber);
+          renderSavedOrders();
+        } catch (error) {
+          console.error('Could not remove the saved order link.', error);
+          savedOrdersStatus.textContent = error.message || 'Could not remove this saved order link.';
+        }
+      });
+
+      actions.append(trackingLink, removeButton);
+      card.append(heading, actions);
+      savedOrdersList.append(card);
+    });
+  } catch (error) {
+    console.error('Could not load saved order links.', error);
+    savedOrdersStatus.textContent = error.message || 'Could not load saved order links.';
+  }
+};
 
 const formatCartFileSize = bytes => bytes < 1024
   ? `${bytes} bytes`
@@ -186,6 +240,16 @@ if (checkoutForm) {
       }
 
       orderSubmitted = true;
+      let trackingSaved = true;
+      try {
+        window.PrintEaseOrderTracking.saveOrder({
+          orderNumber: result.orderNumber,
+          trackingToken: result.trackingToken
+        });
+      } catch (error) {
+        trackingSaved = false;
+        console.error('The order was submitted, but its tracking link could not be saved.', error);
+      }
       let cartCleanupFailed = false;
       try {
         await window.PrintEaseCart.clear();
@@ -198,9 +262,9 @@ if (checkoutForm) {
 
       checkoutForm.reset();
       checkoutForm.hidden = true;
-      cartStatus.replaceChildren(document.createTextNode(
-        `Order ${result.orderNumber} submitted. Save this private link to check status updates.`
-      ));
+      cartStatus.replaceChildren(document.createTextNode(trackingSaved
+        ? `Order ${result.orderNumber} submitted. Its tracking link is saved under My orders in this browser.`
+        : `Order ${result.orderNumber} submitted, but its link could not be saved. Keep the private link below.`));
       if (cartCleanupFailed) {
         cartStatus.append(document.createTextNode(' Your cart is still saved here; do not submit it again.'));
       }
@@ -208,6 +272,7 @@ if (checkoutForm) {
       trackingLink.href = `track-order.html#${encodeURIComponent(result.trackingToken)}`;
       trackingLink.textContent = `Track order ${result.orderNumber}`;
       cartStatus.append(document.createElement('br'), trackingLink);
+      renderSavedOrders();
       checkoutStatus.textContent = '';
     } catch (error) {
       console.error('Could not submit the order.', error);
@@ -220,5 +285,6 @@ if (checkoutForm) {
 
 window.addEventListener('cart:updated', updateCartCount);
 updateCartCount();
+renderSavedOrders();
 renderCartItems();
 checkCheckoutAvailability();

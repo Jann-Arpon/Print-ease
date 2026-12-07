@@ -1,4 +1,4 @@
-import { Long } from 'mongodb';
+import { Decimal128, Long } from 'mongodb';
 
 const maximumSafeInteger = Number.MAX_SAFE_INTEGER;
 const maximumInt32 = 2_147_483_647;
@@ -12,14 +12,19 @@ export class InventoryError extends Error {
 }
 
 const toSafeNumber = value => {
-  const number = typeof value === 'number' ? value : value?.toNumber?.();
-  if (!Number.isSafeInteger(number) || number < 0) {
+  const number = typeof value === 'number' ? value : Number(value?.toString());
+  if (!Number.isFinite(number) || number < 0 || number > maximumSafeInteger) {
     throw new InventoryError('An inventory record contains an invalid stock number.', 500);
   }
   return number;
 };
 
-const toBsonInteger = value => value > maximumInt32 ? Long.fromNumber(value) : value;
+const toBsonStockNumber = value => {
+  if (!Number.isInteger(value)) {
+    return Decimal128.fromString(value.toFixed(3));
+  }
+  return value > maximumInt32 ? Long.fromNumber(value) : value;
+};
 
 const parseInventoryFields = input => {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -32,20 +37,30 @@ const parseInventoryFields = input => {
   if (typeof itemCategory !== 'string' || !itemCategory.trim() || itemCategory.trim().length > 60) {
     throw new InventoryError('Category is required and must be 60 characters or fewer.');
   }
+  const allowsFractions = ['ink', 'tarpaulin'].includes(itemCategory.trim().toLowerCase());
   for (const [label, value] of [
     ['Stock quantity', quantityInStock],
     ['Reorder level', reorderLevel]
   ]) {
-    if (!Number.isSafeInteger(value) || value < 0 || value > maximumSafeInteger) {
-      throw new InventoryError(`${label} must be a non-negative whole number.`);
+    const isValidValue = allowsFractions
+      ? Number.isFinite(value)
+        && Number(value.toFixed(3)) === value
+        && value >= 0
+        && value <= maximumSafeInteger
+      : Number.isSafeInteger(value) && value >= 0 && value <= maximumSafeInteger;
+    if (!isValidValue) {
+      const precision = allowsFractions
+        ? 'a non-negative number with up to 3 decimal places'
+        : 'a non-negative whole number';
+      throw new InventoryError(`${label} must be ${precision}.`);
     }
   }
 
   return {
     ItemName: itemName.trim(),
     ItemCategory: itemCategory.trim(),
-    QuantityInStock: toBsonInteger(quantityInStock),
-    ReorderLevel: toBsonInteger(reorderLevel)
+    QuantityInStock: toBsonStockNumber(quantityInStock),
+    ReorderLevel: toBsonStockNumber(reorderLevel)
   };
 };
 

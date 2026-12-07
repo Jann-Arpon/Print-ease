@@ -118,8 +118,31 @@ test('large safe inventory counts use BSON Long and invalid fields are rejected'
   assert.ok(Long.isLong(stored.QuantityInStock));
   assert.equal(stored.QuantityInStock.toNumber(), 2_147_483_648);
 
+  const inkItem = await createInventoryItem(database, validItem({
+    itemName: 'Ink (mL)',
+    itemCategory: 'Ink',
+    quantityInStock: 250.3,
+    reorderLevel: 40.1
+  }));
+  assert.equal(stored.QuantityInStock.toString(), '250.300');
+  assert.equal(inkItem.quantityInStock, 250.3);
+
   await assert.rejects(
     createInventoryItem(database, validItem({ quantityInStock: -1 })),
+    error => error instanceof InventoryError && error.statusCode === 400
+  );
+  await assert.rejects(
+    createInventoryItem(database, validItem({
+      itemCategory: 'Paper',
+      quantityInStock: 1.5
+    })),
+    error => error instanceof InventoryError && error.statusCode === 400
+  );
+  await assert.rejects(
+    createInventoryItem(database, validItem({
+      itemCategory: 'Ink',
+      quantityInStock: 1.0001
+    })),
     error => error instanceof InventoryError && error.statusCode === 400
   );
   await assert.rejects(

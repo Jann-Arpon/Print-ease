@@ -1,6 +1,200 @@
 import { createHash } from 'node:crypto';
-import { ObjectId } from 'mongodb';
+import { Decimal128, ObjectId } from 'mongodb';
 import { OrderError } from './order-errors.js';
+
+const inkColorStockNames = ['Black', 'Cyan', 'Magenta', 'Yellow'];
+const inkUsagePerColorPerPrintedUnitMl = 0.075;
+const stockPrecision = 1000;
+const paperStockNames = {
+  plain: 'Plain Paper',
+  photo: 'Photopaper',
+  vellum: 'Vellum Paper',
+  c2s: 'C2S Paper'
+};
+const shirtStockNames = {
+  'Cotton dry': 'Cotton',
+  'Active dry': 'Active Dry'
+};
+const validShirtSizes = new Set(['Small', 'Medium', 'Large']);
+
+const roundedStockQuantity = value => (
+  Math.round((value + Number.EPSILON) * stockPrecision) / stockPrecision
+);
+
+const formatStockQuantity = value => String(roundedStockQuantity(value));
+
+const toStockNumber = (value, itemName) => {
+  const number = typeof value === 'number' ? value : Number(value?.toString());
+  if (!Number.isFinite(number) || number < 0 || number > Number.MAX_SAFE_INTEGER) {
+    throw new OrderError(`The stock count for "${itemName}" is invalid.`, 500);
+  }
+  return number;
+};
+
+const addInventoryRequirement = (requirements, itemName, itemCategory, unit, quantity) => {
+  const normalizedQuantity = roundedStockQuantity(quantity);
+  if (!Number.isFinite(normalizedQuantity)
+    || normalizedQuantity <= 0
+    || normalizedQuantity > Number.MAX_SAFE_INTEGER) {
+    throw new OrderError(`The required stock for "${itemName}" is invalid.`, 409);
+  }
+  const existing = requirements.get(itemName);
+  if (existing && existing.itemCategory !== itemCategory) {
+    throw new OrderError(`The inventory mapping for "${itemName}" is ambiguous.`, 409);
+  }
+  requirements.set(itemName, {
+    itemName,
+    itemCategory,
+    unit,
+    quantity: roundedStockQuantity((existing?.quantity || 0) + normalizedQuantity)
+  });
+};
+
+const addInkRequirements = (requirements, quantity) => {
+  for (const color of inkColorStockNames) {
+    addInventoryRequirement(
+      requirements,
+      `${color} Ink (mL)`,
+      'Ink',
+      'mL',
+      quantity * inkUsagePerColorPerPrintedUnitMl
+    );
+  }
+};
+
+const getInventoryRequirements = orderItems => {
+  const requirements = new Map();
+  for (const item of orderItems) {
+    const quantity = item.Quantity;
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      throw new OrderError('An order item has an invalid quantity; production cannot start.', 409);
+    }
+
+    const options = item.Options || {};
+    if (typeof options.paperType === 'string') {
+      const paperStockName = paperStockNames[options.paperType];
+      const paperSize = typeof options.paperSize === 'string'
+        ? options.paperSize.match(/^(Short|Long|A4|A3)\b/)?.[1]
+        : null;
+      if (!paperStockName || !paperSize) {
+        throw new OrderError('The paper stock required for this order could not be determined.', 409);
+      }
+      addInventoryRequirement(
+        requirements,
+        `${paperStockName} - ${paperSize}`,
+        'Paper',
+        'sheets',
+        quantity
+      );
+      addInkRequirements(requirements, quantity);
+      continue;
+    }
+
+    if (typeof options.shirtType === 'string') {
+      const shirtType = shirtStockNames[options.shirtType];
+      const shirtSize = options.shirtSize;
+      if (!shirtType || !validShirtSizes.has(shirtSize)) {
+        throw new OrderError('The shirt stock required for this order could not be determined.', 409);
+      }
+      addInventoryRequirement(
+        requirements,
+        `Blank T-Shirt - ${shirtType} - ${shirtSize}`,
+        'T-Shirt',
+        'pieces',
+        quantity
+      );
+      addInkRequirements(requirements, quantity);
+      continue;
+    }
+
+    if (options.width !== undefined || options.height !== undefined) {
+      const width = Number(options.width);
+      const height = Number(options.height);
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        throw new OrderError('The tarp material required for this order could not be determined.', 409);
+      }
+      addInventoryRequirement(
+        requirements,
+        'Tarpaulin Material (sq ft)',
+        'Tarpaulin',
+        'sq ft',
+        width * height * quantity
+      );
+      addInkRequirements(requirements, quantity);
+      continue;
+    }
+
+    throw new OrderError(
+      `The stock required for "${item.ProductName || 'this order item'}" could not be determined.`,
+      409
+    );
+  }
+  return [...requirements.values()];
+};
+
+const deductOrderInventory = async (database, orderId, session) => {
+  const orderItems = await database.collection('OrderItem')
+    .find(
+      { OrderID: orderId },
+      { session, projection: { Quantity: 1, Options: 1, ProductName: 1 } }
+    )
+    .toArray();
+  if (!orderItems.length) {
+    throw new OrderError('This order has no items to deduct from inventory.', 409);
+  }
+
+  const inventory = database.collection('InventoryItem');
+  const deductions = [];
+  for (const requirement of getInventoryRequirements(orderItems)) {
+    const matches = await inventory.find(
+      {
+        ItemName: requirement.itemName,
+        ItemCategory: requirement.itemCategory
+      },
+      { session, projection: { ItemName: 1, QuantityInStock: 1 } }
+    ).toArray();
+    if (!matches.length) {
+      throw new OrderError(
+        `Required inventory item "${requirement.itemName}" is missing. Add it before starting production.`,
+        409
+      );
+    }
+    if (matches.length > 1) {
+      throw new OrderError(
+        `More than one inventory record matches "${requirement.itemName}". Resolve the duplicate before starting production.`,
+        409
+      );
+    }
+
+    const item = matches[0];
+    const available = toStockNumber(item.QuantityInStock, requirement.itemName);
+    if (available < requirement.quantity) {
+      throw new OrderError(
+        `Not enough ${requirement.unit} for "${requirement.itemName}": need ${formatStockQuantity(requirement.quantity)}, have ${formatStockQuantity(available)}.`,
+        409
+      );
+    }
+    deductions.push({ item, requirement });
+  }
+
+  for (const { item, requirement } of deductions) {
+    const amount = Decimal128.fromString(requirement.quantity.toFixed(3));
+    const result = await inventory.updateOne(
+      {
+        _id: item._id,
+        QuantityInStock: { $gte: amount }
+      },
+      {
+        $inc: { QuantityInStock: Decimal128.fromString((-requirement.quantity).toFixed(3)) },
+        $set: { LastUpdated: new Date() }
+      },
+      { session }
+    );
+    if (result.matchedCount !== 1) {
+      throw new OrderError('Inventory changed while production was starting. Refresh and try again.', 409);
+    }
+  }
+};
 
 export const getOrderTrackingStatus = async (database, token) => {
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
@@ -228,6 +422,10 @@ export const advanceProductionOrder = async ({
           exists ? `This order cannot move to ${nextStatus} from its current status.` : 'Order not found.',
           exists ? 409 : 404
         );
+      }
+
+      if (nextStatus === 'Processing') {
+        await deductOrderInventory(database, orderId, session);
       }
 
       const updatedAt = new Date();

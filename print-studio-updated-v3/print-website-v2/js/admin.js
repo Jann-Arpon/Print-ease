@@ -11,6 +11,22 @@ const inventorySaveButton = document.querySelector('[data-inventory-save]');
 const inventoryAddButton = document.querySelector('[data-inventory-add]');
 const inventoryCancelButton = document.querySelector('[data-inventory-cancel]');
 const inventoryCategories = document.querySelector('[data-inventory-categories]');
+const inventoryCategoryInput = inventoryForm.elements.namedItem('itemCategory');
+const inventoryStockInputs = [
+  inventoryForm.elements.namedItem('quantityInStock'),
+  inventoryForm.elements.namedItem('reorderLevel')
+];
+const inkStatus = document.querySelector('[data-ink-status]');
+const inkItemRow = document.querySelector('[data-ink-item]');
+const inkForm = document.querySelector('[data-ink-form]');
+const inkFormHeading = document.querySelector('[data-ink-form-heading]');
+const inkSaveButton = document.querySelector('[data-ink-save]');
+const inkCancelButton = document.querySelector('[data-ink-cancel]');
+const inkColors = ['Black', 'Cyan', 'Magenta', 'Yellow'].map(color => ({
+  color,
+  itemName: `${color} Ink (mL)`
+}));
+let selectedInkInventoryItem = null;
 let activeOrderStatus = 'Pending';
 let editingInventoryId = null;
 
@@ -35,6 +51,13 @@ const setInventoryFormDisabled = disabled => {
   inventoryAddButton.disabled = disabled;
 };
 
+const updateInventoryStockSteps = () => {
+  const allowsFractions = ['ink', 'tarpaulin'].includes(inventoryCategoryInput.value.trim().toLowerCase());
+  inventoryStockInputs.forEach(input => {
+    input.step = allowsFractions ? '0.001' : '1';
+  });
+};
+
 const openInventoryForm = item => {
   editingInventoryId = item?.id || null;
   inventoryForm.reset();
@@ -44,6 +67,7 @@ const openInventoryForm = item => {
   inventoryForm.elements.namedItem('itemCategory').value = item?.itemCategory || '';
   inventoryForm.elements.namedItem('quantityInStock').value = item?.quantityInStock ?? '';
   inventoryForm.elements.namedItem('reorderLevel').value = item?.reorderLevel ?? '';
+  updateInventoryStockSteps();
   inventoryForm.hidden = false;
   inventoryForm.elements.namedItem('itemName').focus();
 };
@@ -150,6 +174,96 @@ const loadInventory = async () => {
   }
   renderInventory(result.items);
   adminStatus.textContent = `${result.items.length} inventory item(s).`;
+};
+
+const loadInkInventory = async () => {
+  inkStatus.textContent = 'Loading ink stock...';
+  const response = await fetch('/api/admin/inventory');
+  const result = await response.json();
+  if (response.status === 401) {
+    window.location.href = 'login.html';
+    throw new Error('Your staff session has expired. Log in again.');
+  }
+  if (!response.ok) {
+    throw new Error(result.error || 'Could not load ink stock.');
+  }
+  if (!Array.isArray(result.items)) {
+    throw new Error('The inventory response was invalid.');
+  }
+
+  inkItemRow.replaceChildren();
+  inkForm.hidden = true;
+  selectedInkInventoryItem = null;
+  const messages = [];
+  for (const { color, itemName } of inkColors) {
+    const matches = result.items.filter(item => (
+      item.itemName === itemName
+      && typeof item.itemCategory === 'string'
+      && item.itemCategory.toLowerCase() === 'ink'
+    ));
+    const row = document.createElement('tr');
+    const stockCell = document.createElement('td');
+    const reorderCell = document.createElement('td');
+    const updatedCell = document.createElement('td');
+    const actions = document.createElement('td');
+
+    if (matches.length !== 1) {
+      stockCell.textContent = matches.length
+        ? 'Duplicate records'
+        : 'Not configured';
+      reorderCell.textContent = '—';
+      updatedCell.textContent = '—';
+      messages.push(matches.length
+        ? `Resolve duplicate ${itemName} records in the Inventory tab.`
+        : `Add ${itemName} in category "Ink" in the Inventory tab.`);
+    } else {
+      const item = matches[0];
+      const lowStock = item.quantityInStock <= item.reorderLevel;
+      stockCell.append(
+        createTextElement('span', '', item.quantityInStock.toLocaleString()),
+        createTextElement(
+          'span',
+          lowStock ? 'admin-stock-status admin-stock-status--low' : 'admin-stock-status',
+          lowStock ? 'Low stock' : 'In stock'
+        )
+      );
+      reorderCell.textContent = item.reorderLevel.toLocaleString();
+      const updatedAt = new Date(item.lastUpdated);
+      updatedCell.textContent = Number.isNaN(updatedAt.getTime())
+        ? 'Unknown'
+        : updatedAt.toLocaleString();
+      const editButton = createTextElement('button', 'admin-secondary-button', 'Edit stock');
+      editButton.type = 'button';
+      editButton.addEventListener('click', () => {
+        selectedInkInventoryItem = item;
+        inkFormHeading.textContent = `Update ${item.itemName}`;
+        inkForm.elements.namedItem('quantityInStock').value = item.quantityInStock;
+        inkForm.elements.namedItem('reorderLevel').value = item.reorderLevel;
+        inkForm.hidden = false;
+        inkForm.elements.namedItem('quantityInStock').focus();
+      });
+      actions.append(editButton);
+    }
+
+    row.append(
+      createTextElement('th', '', `${color} (${itemName})`),
+      stockCell,
+      reorderCell,
+      updatedCell,
+      actions
+    );
+    inkItemRow.append(row);
+  }
+
+  const legacyItems = result.items.filter(item => (
+    item.itemName === 'Ink (mL)'
+    && typeof item.itemCategory === 'string'
+    && item.itemCategory.toLowerCase() === 'ink'
+  ));
+  if (legacyItems.length) {
+    messages.push('The old combined "Ink (mL)" record is not used for CMYK deductions; transfer its stock to the four color records.');
+  }
+  inkStatus.textContent = messages.join(' ');
 };
 
 const renderOrder = order => {
@@ -426,6 +540,13 @@ adminSectionTabs.forEach(tab => {
         console.error('Could not load inventory.', error);
         adminStatus.textContent = error.message || 'Could not load inventory. Try again.';
       }
+    } else if (section === 'ink') {
+      try {
+        await loadInkInventory();
+      } catch (error) {
+        console.error('Could not load ink stock.', error);
+        inkStatus.textContent = error.message || 'Could not load ink stock. Try again.';
+      }
     } else {
       await loadOrders(activeOrderStatus);
     }
@@ -433,10 +554,60 @@ adminSectionTabs.forEach(tab => {
 });
 
 inventoryAddButton.addEventListener('click', () => openInventoryForm());
+inventoryCategoryInput.addEventListener('input', updateInventoryStockSteps);
 inventoryCancelButton.addEventListener('click', () => {
   inventoryForm.reset();
   inventoryForm.hidden = true;
   editingInventoryId = null;
+});
+
+inkCancelButton.addEventListener('click', () => {
+  inkForm.reset();
+  inkForm.hidden = true;
+});
+
+inkForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!selectedInkInventoryItem || !inkForm.reportValidity()) {
+    return;
+  }
+
+  const formData = new FormData(inkForm);
+  const item = {
+    itemName: selectedInkInventoryItem.itemName,
+    itemCategory: selectedInkInventoryItem.itemCategory,
+    quantityInStock: Number(formData.get('quantityInStock')),
+    reorderLevel: Number(formData.get('reorderLevel'))
+  };
+  inkSaveButton.disabled = true;
+  inkStatus.textContent = 'Saving ink stock...';
+  try {
+    const response = await fetch(`/api/admin/inventory/${encodeURIComponent(selectedInkInventoryItem.id)}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(item)
+    });
+    const result = await response.json();
+    if (response.status === 401) {
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!response.ok) {
+      throw new Error(result.error || 'Could not save ink stock.');
+    }
+    inkForm.hidden = true;
+    inkForm.reset();
+    try {
+      await loadInkInventory();
+      adminStatus.textContent = 'Ink stock was updated.';
+    } catch (error) {
+      inkStatus.textContent = `Ink stock was updated, but it could not be refreshed: ${error.message}`;
+    }
+  } catch (error) {
+    inkStatus.textContent = error.message || 'Could not save ink stock.';
+  } finally {
+    inkSaveButton.disabled = false;
+  }
 });
 
 inventoryForm.addEventListener('submit', async event => {

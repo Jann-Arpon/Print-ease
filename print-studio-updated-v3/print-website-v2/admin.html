@@ -25,6 +25,7 @@
       <div class="admin-tabs admin-section-tabs" role="tablist" aria-label="Admin section">
         <button type="button" role="tab" aria-selected="true" data-admin-section-tab="orders">Orders</button>
         <button type="button" role="tab" aria-selected="false" data-admin-section-tab="inventory">Inventory</button>
+        <button type="button" role="tab" aria-selected="false" data-admin-section-tab="ink">Ink</button>
       </div>
 
       <section data-admin-section-panel="orders">
@@ -55,6 +56,8 @@
             <input name="itemCategory" type="text" list="inventory-categories" maxlength="60" required>
             <datalist id="inventory-categories" data-inventory-categories></datalist>
           </label>
+          <p class="admin-inventory-help">Count paper in sheets, T-shirt blanks in pieces, tarp material in sq ft, and ink in mL. Tarpaulin and Ink stock may use up to 3 decimal places.</p>
+          <p class="admin-inventory-help">For ink deductions, add Black Ink (mL), Cyan Ink (mL), Magenta Ink (mL), and Yellow Ink (mL), each in category "Ink".</p>
           <label>
             Quantity in stock
             <input name="quantityInStock" type="number" min="0" step="1" required>
@@ -84,6 +87,41 @@
             <tbody data-inventory-items></tbody>
           </table>
         </div>
+      </section>
+
+      <section data-admin-section-panel="ink" hidden>
+        <h2 class="admin-section-heading">CMYK ink stock</h2>
+        <p>Track Black, Cyan, Magenta, and Yellow ink in millilitres. Production estimates 0.075 mL of each color per printed sheet or item (0.3 mL total).</p>
+        <p class="admin-status" data-ink-status role="status" aria-live="polite">Open this tab to load ink stock.</p>
+        <div class="admin-inventory-table-wrap">
+          <table class="admin-inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Ink item</th>
+                <th scope="col">In stock (mL)</th>
+                <th scope="col">Reorder at (mL)</th>
+                <th scope="col">Last updated</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-ink-item></tbody>
+          </table>
+        </div>
+        <form class="admin-inventory-form" data-ink-form hidden>
+          <h3 data-ink-form-heading>Update ink stock</h3>
+          <label>
+            Quantity in stock (mL)
+            <input name="quantityInStock" type="number" min="0" step="0.001" required>
+          </label>
+          <label>
+            Reorder at (mL)
+            <input name="reorderLevel" type="number" min="0" step="0.001" required>
+          </label>
+          <div class="admin-inventory-form-actions">
+            <button class="admin-primary-button" type="submit" data-ink-save>Save ink stock</button>
+            <button class="admin-secondary-button" type="button" data-ink-cancel>Cancel</button>
+          </div>
+        </form>
       </section>
     </main>
 

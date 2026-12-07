@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles/cart.css">
   <script src="js/common.js" defer></script>
   <script src="js/cart-storage.js" defer></script>
+  <script src="js/order-tracking-storage.js" defer></script>
   <script src="js/payment-method.js" defer></script>
   <script src="js/cart-ui.js" defer></script>
 </head>
@@ -23,6 +24,12 @@
       <a class="back-home" href="services.html">← Back to services</a>
       <h1>Your cart</h1>
       <p class="cart-storage-note">Your cart is saved on this device only.</p>
+      <section class="saved-orders-panel" id="saved-orders" aria-labelledby="savedOrdersTitle">
+        <h2 id="savedOrdersTitle">My orders</h2>
+        <p class="saved-orders-note">Your private tracking links are saved in this browser only. Anyone using this browser can open them.</p>
+        <p class="saved-orders-status" data-saved-orders-status role="status" aria-live="polite">Loading saved orders...</p>
+        <div class="saved-orders-list" data-saved-orders></div>
+      </section>
       <p class="cart-status" data-cart-status role="status" aria-live="polite">Loading your cart...</p>
       <div class="cart-items" data-cart-items></div>
       <section class="checkout-panel" data-checkout-panel hidden aria-labelledby="checkoutTitle">

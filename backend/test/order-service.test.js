@@ -41,6 +41,15 @@ const pdfFile = {
   size: 1024
 };
 
+const inkStockItems = (quantities = {}) => (
+  ['Black', 'Cyan', 'Magenta', 'Yellow'].map(color => ({
+    _id: new ObjectId(),
+    ItemName: `${color} Ink (mL)`,
+    ItemCategory: 'Ink',
+    QuantityInStock: quantities[color] ?? 10
+  }))
+);
+
 const createDatabase = ({ paperPrice = '2.00', tarpPrice = '15.00' } = {}) => ({
   collection(name) {
     return {
@@ -369,6 +378,53 @@ test('accepting a pending order adds it to the queue exactly once', async () => 
 
 test('production status advances in order and updates the queue entry', async () => {
   const orderId = new ObjectId();
+  const orderItems = [
+    {
+      Quantity: 4,
+      Options: {
+        paperType: 'plain',
+        paperSize: 'A4 (8.27 x 11.69 in)'
+      },
+      ProductName: 'Paper printing'
+    },
+    {
+      Quantity: 2,
+      Options: {
+        shirtType: 'Cotton dry',
+        shirtSize: 'Medium'
+      },
+      ProductName: 'T-shirt printing'
+    },
+    {
+      Quantity: 2,
+      Options: {
+        width: '2.5',
+        height: '3'
+      },
+      ProductName: 'Custom tarpaulin'
+    }
+  ];
+  const stockItems = [
+    {
+      _id: new ObjectId(),
+      ItemName: 'Plain Paper - A4',
+      ItemCategory: 'Paper',
+      QuantityInStock: 10
+    },
+    {
+      _id: new ObjectId(),
+      ItemName: 'Blank T-Shirt - Cotton - Medium',
+      ItemCategory: 'T-Shirt',
+      QuantityInStock: 10
+    },
+    {
+      _id: new ObjectId(),
+      ItemName: 'Tarpaulin Material (sq ft)',
+      ItemCategory: 'Tarpaulin',
+      QuantityInStock: 20
+    },
+    ...inkStockItems()
+  ];
   const state = {
     order: { _id: orderId, OrderStatus: 'Queued' },
     queue: { OrderID: orderId, QueueStatus: 'Waiting' }
@@ -388,6 +444,38 @@ test('production status advances in order and updates the queue entry', async ()
             }
             Object.assign(state.order, update.$set);
             return { matchedCount: 1, modifiedCount: 1 };
+          }
+        };
+      }
+      if (name === 'OrderItem') {
+        return {
+          find(filter) {
+            assert.ok(filter.OrderID.equals(orderId));
+            return { async toArray() { return orderItems; } };
+          }
+        };
+      }
+      if (name === 'InventoryItem') {
+        return {
+          find(filter) {
+            return {
+              async toArray() {
+                return stockItems.filter(item => (
+                  item.ItemName === filter.ItemName
+                  && item.ItemCategory === filter.ItemCategory
+                ));
+              }
+            };
+          },
+          async updateOne(filter, update) {
+            const item = stockItems.find(candidate => candidate._id.equals(filter._id));
+            const required = Number(filter.QuantityInStock.$gte.toString());
+            if (!item || item.QuantityInStock < required) {
+              return { matchedCount: 0 };
+            }
+            item.QuantityInStock += Number(update.$inc.QuantityInStock.toString());
+            item.LastUpdated = update.$set.LastUpdated;
+            return { matchedCount: 1 };
           }
         };
       }
@@ -436,6 +524,10 @@ test('production status advances in order and updates the queue entry', async ()
   }
   assert.ok(state.order.ProcessingAt instanceof Date);
   assert.equal(state.order.CompletedBy, 'admin');
+  assert.deepEqual(
+    stockItems.map(item => item.QuantityInStock),
+    [6, 8, 5, 9.4, 9.4, 9.4, 9.4]
+  );
   await assert.rejects(
     advanceProductionOrder({
       client,
@@ -446,6 +538,135 @@ test('production status advances in order and updates the queue entry', async ()
     }),
     error => error.statusCode === 409
   );
+  assert.deepEqual(
+    stockItems.map(item => item.QuantityInStock),
+    [6, 8, 5, 9.4, 9.4, 9.4, 9.4]
+  );
+});
+
+test('production cannot start when required stock is missing or insufficient', async () => {
+  for (const { stockItems, expectedMessage } of [
+    {
+      stockItems: [{
+        _id: new ObjectId(),
+        ItemName: 'Plain Paper - A4',
+        ItemCategory: 'Paper',
+        QuantityInStock: 1
+      }, ...inkStockItems()],
+      expectedMessage: /Not enough sheets/
+    },
+    {
+      stockItems: [{
+        _id: new ObjectId(),
+        ItemName: 'Plain Paper - A4',
+        ItemCategory: 'Paper',
+        QuantityInStock: 10
+      }],
+      expectedMessage: /Required inventory item "Black Ink \(mL\)" is missing/
+    },
+    {
+      stockItems: [{
+        _id: new ObjectId(),
+        ItemName: 'Plain Paper - A4',
+        ItemCategory: 'Paper',
+        QuantityInStock: 10
+      }, ...inkStockItems({ Cyan: 0.1 })],
+      expectedMessage: /Not enough mL for "Cyan Ink \(mL\)"/
+    }
+  ]) {
+    const orderId = new ObjectId();
+    const state = {
+      order: { _id: orderId, OrderStatus: 'Queued' },
+      queue: { OrderID: orderId, QueueStatus: 'Waiting' }
+    };
+    let orderUpdateCount = 0;
+    let inventoryUpdateCount = 0;
+    const database = {
+      collection(name) {
+        if (name === 'Orders') {
+          return {
+            async findOne(filter) {
+              return filter.OrderStatus
+                ? state.order.OrderStatus === filter.OrderStatus ? state.order : null
+                : state.order;
+            },
+            async updateOne() {
+              orderUpdateCount += 1;
+              return { matchedCount: 1, modifiedCount: 1 };
+            }
+          };
+        }
+        if (name === 'OrderItem') {
+          return {
+            find() {
+              return {
+                async toArray() {
+                  return [{
+                    Quantity: 2,
+                    Options: {
+                      paperType: 'plain',
+                      paperSize: 'A4'
+                    },
+                    ProductName: 'Paper printing'
+                  }];
+                }
+              };
+            }
+          };
+        }
+        if (name === 'InventoryItem') {
+          return {
+            find(filter) {
+              return {
+                async toArray() {
+                  return stockItems.filter(item => (
+                    item.ItemName === filter.ItemName
+                    && item.ItemCategory === filter.ItemCategory
+                  ));
+                }
+              };
+            },
+            async updateOne() {
+              inventoryUpdateCount += 1;
+              return { matchedCount: 1 };
+            }
+          };
+        }
+        if (name === 'Queue') {
+          return {
+            async updateOne() {
+              return { matchedCount: 1, modifiedCount: 1 };
+            }
+          };
+        }
+        throw new Error(`Unexpected collection: ${name}`);
+      }
+    };
+    const client = {
+      startSession() {
+        return {
+          async withTransaction(operation) {
+            await operation();
+          },
+          async endSession() {}
+        };
+      }
+    };
+
+    await assert.rejects(
+      advanceProductionOrder({
+        client,
+        database,
+        orderId,
+        nextStatus: 'Processing',
+        adminUsername: 'admin'
+      }),
+      error => error.statusCode === 409 && expectedMessage.test(error.message)
+    );
+    assert.equal(state.order.OrderStatus, 'Queued');
+    assert.equal(orderUpdateCount, 0);
+    assert.equal(inventoryUpdateCount, 0);
+  }
 });
 
 test('production queue includes queued, processing, and ready-for-pickup orders', async () => {

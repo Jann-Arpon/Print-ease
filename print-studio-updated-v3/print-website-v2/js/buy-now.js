@@ -124,9 +124,21 @@ checkoutForm.addEventListener('submit', async event => {
     }
 
     orderSubmitted = true;
+    let trackingSaved = true;
+    try {
+      window.PrintEaseOrderTracking.saveOrder({
+        orderNumber: result.orderNumber,
+        trackingToken: result.trackingToken
+      });
+    } catch (error) {
+      trackingSaved = false;
+      console.error('The order was submitted, but its tracking link could not be saved.', error);
+    }
     checkoutForm.hidden = true;
     orderConfirmation.hidden = false;
-    orderConfirmation.textContent = `Order ${result.orderNumber} submitted. Save this private link to check status updates. `;
+    orderConfirmation.textContent = trackingSaved
+      ? `Order ${result.orderNumber} submitted. Its link is saved under My orders in this browser. `
+      : `Order ${result.orderNumber} submitted, but its link could not be saved. Keep this private link. `;
     const trackingLink = document.createElement('a');
     trackingLink.href = `track-order.html#${encodeURIComponent(result.trackingToken)}`;
     trackingLink.textContent = `Track order ${result.orderNumber}`;

@@ -56,14 +56,29 @@ New orders receive sequential order numbers such as `PE-01` and `PE-02`; existin
 order numbers are preserved.
 Each new order also receives a private tracking link shown after checkout. The
 link reveals only the order number and current status, and refreshes automatically
-while open. Keep it private; the backend stores only a hash of its random token.
+while open. The browser saves new tracking links in the cart's My orders section
+on that device and site only; clearing site data or switching browsers loses
+those saved links. Keep them private; the backend stores only a hash of each
+random token.
 Older orders created before tracking was added do not have tracking links.
 From the production queue, staff can advance orders through `Processing`,
 `Ready for Pickup`, and `Completed`. The order and queue status updates are
 saved together in a MongoDB transaction.
 The admin panel's Inventory tab reads `InventoryItem` records and lets staff
 add, edit, or remove items. Stock quantity and reorder level must be
-non-negative whole numbers; each successful add or edit updates `LastUpdated`.
+non-negative whole numbers except `Ink` and `Tarpaulin`, which support up to
+three decimal places. Each successful add or edit updates `LastUpdated`.
+The separate Ink tab reads and updates four CMYK stock items from the same
+`InventoryItem` collection; it does not create a separate collection. Add
+`Black Ink (mL)`, `Cyan Ink (mL)`, `Magenta Ink (mL)`, and `Yellow Ink (mL)`,
+each in category `Ink`. Starting production deducts paper sheets, T-shirt
+blanks, tarp square footage, and an estimated 0.075 mL of each ink color per
+printed sheet/item (0.3 mL total) in the same transaction as the status change.
+Inventory uses these exact ink names, the paper names in the catalog, the
+`Blank T-Shirt - <type> - <size>` names, and
+`Tarpaulin Material (sq ft)` / `Tarpaulin`. Missing, duplicate, or insufficient
+stock blocks production and reports the affected item. Enter each color's
+actual amount in millilitres before starting production.
 Rejecting a pending order uses the existing `Cancelled` database status with
 rejection metadata, and appears as `Rejected` in the admin panel. This avoids
 requiring extra MongoDB validator privileges. Permanently deleting an order removes its database records,
