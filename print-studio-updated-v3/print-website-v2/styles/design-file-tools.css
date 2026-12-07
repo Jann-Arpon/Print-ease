@@ -30,6 +30,12 @@
   font-weight: bold;
 }
 
+.design-file-check-info {
+  margin: 8px 0 0;
+  color: #475569;
+  font-size: 13px;
+}
+
 .design-file-warning-list {
   display: grid;
   gap: 4px;

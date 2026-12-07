@@ -61,7 +61,7 @@ const getAnalysisContext = (source, options = {}) => {
 
 const formatInches = value => Number(value.toFixed(2)).toString();
 
-const comparePageToTarget = (page, context, warnings) => {
+const comparePageToTarget = (page, context, warnings, notes) => {
   if (!context.targetWidthInches || !context.targetHeightInches) {
     return;
   }
@@ -81,7 +81,7 @@ const comparePageToTarget = (page, context, warnings) => {
     return;
   }
 
-  warnings.add(`Some PDF page dimensions differ from the selected ${context.targetName}; they may need resizing.`);
+  notes.add(`Some pages may use a different layout than ${context.targetName}. Preview the document to see how they fit.`);
 };
 
 const inspectPdf = async (file, context) => {
@@ -94,6 +94,7 @@ const inspectPdf = async (file, context) => {
   const pdf = await window.pdfjsLib.getDocument({ data }).promise;
   try {
     const warnings = new Set();
+    const notes = new Set();
     const firstPage = await pdf.getPage(1);
     const firstViewport = firstPage.getViewport({ scale: 1 });
     const firstSize = {
@@ -103,7 +104,7 @@ const inspectPdf = async (file, context) => {
     const pageCount = pdf.numPages;
     const pagesToInspect = Math.min(pageCount, 100);
     firstPage.cleanup();
-    comparePageToTarget({ ...firstSize, number: 1 }, context, warnings);
+    comparePageToTarget({ ...firstSize, number: 1 }, context, warnings, notes);
 
     for (let pageNumber = 2; pageNumber <= pagesToInspect; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
@@ -116,9 +117,9 @@ const inspectPdf = async (file, context) => {
 
       if (Math.abs(size.width - firstSize.width) > 0.2
         || Math.abs(size.height - firstSize.height) > 0.2) {
-        warnings.add('This PDF contains pages with different sizes or orientations.');
+        notes.add('This PDF may contain pages with different layouts. Preview them to see how they fit.');
       }
-      comparePageToTarget({ ...size, number: pageNumber }, context, warnings);
+      comparePageToTarget({ ...size, number: pageNumber }, context, warnings, notes);
     }
     if (pageCount > pagesToInspect) {
       warnings.add(`Only the first ${pagesToInspect} pages were checked for size and orientation.`);
@@ -128,7 +129,8 @@ const inspectPdf = async (file, context) => {
       kind: 'pdf',
       pageCount,
       summary: `PDF · ${pageCount} ${pageCount === 1 ? 'page' : 'pages'} · first page ${formatInches(firstSize.width)} × ${formatInches(firstSize.height)} in. Embedded image resolution cannot be measured automatically.`,
-      warnings: [...warnings]
+      warnings: [...warnings],
+      notes: [...notes]
     };
   } finally {
     await pdf.destroy();
@@ -227,6 +229,7 @@ const analyze = (file, source, options = {}) => {
 
 const renderCheck = (container, analysis) => {
   container.replaceChildren();
+  const notes = analysis.notes || [];
   const summary = document.createElement('p');
   summary.className = 'design-file-check-summary';
   summary.textContent = analysis.summary;
@@ -245,12 +248,27 @@ const renderCheck = (container, analysis) => {
     note.className = 'design-file-check-note';
     note.textContent = 'These are warnings only; you can still continue.';
     container.append(warningList, note);
+    notes.forEach(message => {
+      const info = document.createElement('p');
+      info.className = 'design-file-check-info';
+      info.textContent = `Note: ${message}`;
+      container.append(info);
+    });
   } else {
     container.classList.remove('design-file-check--warning');
-    const okay = document.createElement('p');
-    okay.className = 'design-file-check-ok';
-    okay.textContent = 'No automatic size or resolution warnings found. Please review the preview.';
-    container.append(okay);
+    if (notes.length) {
+      notes.forEach(message => {
+        const info = document.createElement('p');
+        info.className = 'design-file-check-info';
+        info.textContent = `Note: ${message}`;
+        container.append(info);
+      });
+    } else {
+      const okay = document.createElement('p');
+      okay.className = 'design-file-check-ok';
+      okay.textContent = 'No automatic size or resolution warnings found. Please review the preview.';
+      container.append(okay);
+    }
   }
 };
 
