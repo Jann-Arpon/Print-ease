@@ -261,10 +261,19 @@ const start = async () => {
       response.status(400).json({ error: 'Invalid order ID.' });
       return;
     }
+    const approvingAdmin = await database.collection('AdminUsers').findOne({
+      Username: request.session.adminUsername,
+      IsActive: { $ne: false }
+    }, { projection: { _id: 1 } });
+    if (!approvingAdmin) {
+      response.status(401).json({ error: 'Please log in to continue.' });
+      return;
+    }
     const result = await acceptPendingOrder({
       client: mongoClient,
       database,
       orderId: new ObjectId(request.params.orderId),
+      adminId: approvingAdmin._id,
       adminUsername: request.session.adminUsername
     });
     response.json(result);

@@ -49,6 +49,8 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
         _id: orderId,
         OrderNumber: orderNumber,
         UserID: userId,
+        CustomerName: draft.customerName,
+        CustomerPhone: draft.customerPhone,
         StaffID: null,
         OrderStatus: 'Pending',
         TotalAmount: totalAmount,

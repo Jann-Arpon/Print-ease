@@ -66,8 +66,8 @@ export const listAdminOrders = async (database, status) => {
       orderNumber: order.OrderNumber,
       status: order.RejectedAt ? 'Rejected' : order.OrderStatus,
       date: order.OrderDate.toISOString(),
-      customerName: customer?.FullName || 'Guest customer',
-      customerPhone: customer?.PhoneNumber || 'Not provided',
+      customerName: order.CustomerName || customer?.FullName || 'Guest customer',
+      customerPhone: order.CustomerPhone || customer?.PhoneNumber || 'Not provided',
       fulfillmentMethod: order.FulfillmentMethod || 'Pickup',
       totalAmount: order.TotalAmount.toString(),
       paymentMethod: payment?.PaymentMethod || 'GCash',
@@ -82,7 +82,7 @@ export const listAdminOrders = async (database, status) => {
   return result;
 };
 
-export const acceptPendingOrder = async ({ client, database, orderId, adminUsername }) => {
+export const acceptPendingOrder = async ({ client, database, orderId, adminId, adminUsername }) => {
   const session = client.startSession();
   let queuePosition;
   try {
@@ -114,6 +114,7 @@ export const acceptPendingOrder = async ({ client, database, orderId, adminUsern
         {
           $set: {
             OrderStatus: 'Queued',
+            StaffID: adminId,
             AcceptedAt: acceptedAt,
             AcceptedBy: adminUsername
           }

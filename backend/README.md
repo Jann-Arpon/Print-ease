@@ -47,7 +47,9 @@ admin account.
 `/api/health` confirms MongoDB connectivity. Each upload is limited to 20 MB,
 with a 50 MB combined limit per order.
 Checkout saves `Pending` orders with `Unpaid` payment status; accepting an
-order changes its status to `Queued` and creates a `Waiting` queue entry.
+order changes its status to `Queued`, records the approving admin's `AdminUsers`
+ID in `StaffID`, and creates a `Waiting` queue entry. Orders store customer name
+and phone snapshots as well as their `UserID` reference.
 Checkout only accepts online payment by `GCash` / InstaPay QR. New orders
 default to this method; in-person payment choices are rejected.
 New orders receive sequential order numbers such as `PE-01` and `PE-02`; existing

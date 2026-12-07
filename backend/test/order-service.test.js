@@ -233,6 +233,13 @@ test('new orders receive sequential PE order numbers inside their transaction', 
   assert.equal(firstOrder.orderNumber, 'PE-01');
   assert.equal(secondOrder.orderNumber, 'PE-02');
   assert.deepEqual(orders.map(order => order.OrderNumber), ['PE-01', 'PE-02']);
+  assert.deepEqual(
+    orders.map(order => [order.CustomerName, order.CustomerPhone, order.StaffID]),
+    [
+      ['Sample Customer', '09171234567', null],
+      ['Sample Customer', '09171234567', null]
+    ]
+  );
   assert.equal(firstOrder.paymentMethod, 'GCash');
   assert.equal(firstOrder.paymentStatus, 'Unpaid');
   assert.deepEqual(
@@ -243,6 +250,7 @@ test('new orders receive sequential PE order numbers inside their transaction', 
 
 test('accepting a pending order adds it to the queue exactly once', async () => {
   const orderId = new ObjectId();
+  const adminId = new ObjectId();
   const state = {
     order: { _id: orderId, OrderStatus: 'Pending' },
     queue: [],
@@ -298,17 +306,19 @@ test('accepting a pending order adds it to the queue exactly once', async () => 
     client,
     database,
     orderId,
+    adminId,
     adminUsername: 'admin'
   });
 
   assert.equal(result.status, 'Queued');
   assert.equal(result.queuePosition, 5);
   assert.equal(state.order.OrderStatus, 'Queued');
+  assert.ok(state.order.StaffID.equals(adminId));
   assert.equal(state.queue.length, 1);
   assert.equal(state.queue[0].QueueStatus, 'Waiting');
 
   await assert.rejects(
-    acceptPendingOrder({ client, database, orderId, adminUsername: 'admin' }),
+    acceptPendingOrder({ client, database, orderId, adminId, adminUsername: 'admin' }),
     error => error.statusCode === 409
   );
   assert.equal(state.queue.length, 1);
