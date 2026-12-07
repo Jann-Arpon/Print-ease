@@ -1,5 +1,50 @@
+import { createHash } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import { OrderError } from './order-errors.js';
+
+export const getOrderTrackingStatus = async (database, token) => {
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+    return null;
+  }
+
+  const trackingTokenHash = createHash('sha256').update(token).digest('hex');
+  const order = await database.collection('Orders').findOne(
+    { TrackingTokenHash: trackingTokenHash },
+    {
+      projection: {
+        OrderNumber: 1,
+        OrderStatus: 1,
+        OrderDate: 1,
+        AcceptedAt: 1,
+        ProcessingAt: 1,
+        ReadyForPickupAt: 1,
+        CompletedAt: 1,
+        RejectedAt: 1
+      }
+    }
+  );
+  if (!order) {
+    return null;
+  }
+
+  const lastUpdated = order.RejectedAt
+    || order.CompletedAt
+    || order.ReadyForPickupAt
+    || order.ProcessingAt
+    || order.AcceptedAt
+    || order.OrderDate;
+  if (!(lastUpdated instanceof Date) || Number.isNaN(lastUpdated.getTime())) {
+    throw new OrderError('Order tracking data is invalid.', 500);
+  }
+
+  return {
+    orderNumber: order.OrderNumber,
+    status: order.RejectedAt || order.OrderStatus === 'Cancelled'
+      ? 'Rejected'
+      : order.OrderStatus,
+    lastUpdated: lastUpdated.toISOString()
+  };
+};
 
 export const listAdminOrders = async (database, status) => {
   const orderFilter = status === 'Rejected'

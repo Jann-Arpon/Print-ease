@@ -20,6 +20,60 @@
   margin: 20px 0;
 }
 
+.order-tracking-main {
+  flex: 1;
+  padding: 28px 24px;
+}
+
+.order-tracking-main h1 {
+  margin: 12px 0;
+  font-size: clamp(32px, 6vw, 48px);
+}
+
+.order-tracking-note,
+.order-tracking-card {
+  max-width: 720px;
+}
+
+.order-tracking-note {
+  padding: 12px;
+  border: 1px solid #777;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.order-tracking-card {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid #000;
+}
+
+.order-tracking-message {
+  margin: 0;
+  font-weight: bold;
+}
+
+.order-tracking-details {
+  margin: 18px 0;
+}
+
+.order-tracking-details > div {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.4fr) 1fr;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid #ddd;
+}
+
+.order-tracking-details dt {
+  font-weight: bold;
+}
+
+.order-tracking-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .cart-items {
   display: grid;
   gap: 16px;

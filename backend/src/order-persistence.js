@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { Decimal128, ObjectId } from 'mongodb';
 import { OrderError } from './order-errors.js';
 
@@ -16,6 +16,8 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
   const userId = new ObjectId();
   const username = `guest-${randomUUID()}`;
   const passwordHash = makeGuestPasswordHash();
+  const trackingToken = randomBytes(32).toString('hex');
+  const trackingTokenHash = createHash('sha256').update(trackingToken).digest('hex');
   const totalAmount = centsToDecimal(draft.totalCents);
   const session = client.startSession();
   let orderNumber;
@@ -52,6 +54,7 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
         CustomerName: draft.customerName,
         CustomerPhone: draft.customerPhone,
         StaffID: null,
+        TrackingTokenHash: trackingTokenHash,
         OrderStatus: 'Pending',
         TotalAmount: totalAmount,
         OrderDate: orderDate,
@@ -103,6 +106,7 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
   return {
     orderId: orderId.toHexString(),
     orderNumber,
+    trackingToken,
     status: 'Pending',
     paymentMethod: draft.paymentMethod,
     paymentStatus: 'Unpaid',

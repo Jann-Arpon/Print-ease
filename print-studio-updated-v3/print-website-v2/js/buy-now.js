@@ -1,6 +1,7 @@
 const checkoutPanel = document.querySelector('[data-buy-now-panel]');
 const checkoutForm = document.querySelector('[data-buy-now-form]');
 const checkoutStatus = document.querySelector('[data-buy-now-checkout-status]');
+const orderConfirmation = document.querySelector('[data-buy-now-confirmation]');
 const checkoutButton = document.querySelector('[data-buy-now-submit]');
 const itemContainer = document.querySelector('[data-buy-now-item]');
 const pageStatus = document.querySelector('[data-buy-now-status]');
@@ -124,12 +125,17 @@ checkoutForm.addEventListener('submit', async event => {
 
     orderSubmitted = true;
     checkoutForm.hidden = true;
-    checkoutStatus.textContent = `Order ${result.orderNumber} submitted for staff review. Online payment is not automatically verified yet.`;
+    orderConfirmation.hidden = false;
+    orderConfirmation.textContent = `Order ${result.orderNumber} submitted. Save this private link to check status updates. `;
+    const trackingLink = document.createElement('a');
+    trackingLink.href = `track-order.html#${encodeURIComponent(result.trackingToken)}`;
+    trackingLink.textContent = `Track order ${result.orderNumber}`;
+    orderConfirmation.append(trackingLink);
     try {
       await window.PrintEaseCart.clearBuyNow(itemId);
     } catch (error) {
       console.error('The order was submitted, but its local checkout item could not be cleared.', error);
-      checkoutStatus.textContent += ' The design is still saved in this browser.';
+      orderConfirmation.append(document.createTextNode(' The design is still saved in this browser; do not submit it again.'));
     }
   } catch (error) {
     console.error('Could not submit the direct checkout order.', error);

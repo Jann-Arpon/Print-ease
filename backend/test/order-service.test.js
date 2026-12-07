@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Decimal128, ObjectId } from 'mongodb';
@@ -7,6 +8,7 @@ import {
   calculateTarpaulinUnitPriceCents,
   createPendingOrder,
   deleteOrder,
+  getOrderTrackingStatus,
   listAdminOrders,
   prepareOrderDraft,
   rejectPendingOrder
@@ -232,6 +234,13 @@ test('new orders receive sequential PE order numbers inside their transaction', 
 
   assert.equal(firstOrder.orderNumber, 'PE-01');
   assert.equal(secondOrder.orderNumber, 'PE-02');
+  assert.match(firstOrder.trackingToken, /^[a-f0-9]{64}$/);
+  assert.notEqual(firstOrder.trackingToken, secondOrder.trackingToken);
+  assert.equal(
+    orders[0].TrackingTokenHash,
+    createHash('sha256').update(firstOrder.trackingToken).digest('hex')
+  );
+  assert.notEqual(orders[0].TrackingTokenHash, firstOrder.trackingToken);
   assert.deepEqual(orders.map(order => order.OrderNumber), ['PE-01', 'PE-02']);
   assert.deepEqual(
     orders.map(order => [order.CustomerName, order.CustomerPhone, order.StaffID]),
@@ -246,6 +255,40 @@ test('new orders receive sequential PE order numbers inside their transaction', 
     payments.map(payment => [payment.PaymentMethod, payment.PaymentStatus]),
     [['GCash', 'Unpaid'], ['GCash', 'Unpaid']]
   );
+});
+
+test('tracking tokens return only order status details and reject invalid tokens', async () => {
+  const token = 'ab'.repeat(32);
+  const lastUpdated = new Date('2026-12-07T04:00:00.000Z');
+  let query;
+  const database = {
+    collection(name) {
+      assert.equal(name, 'Orders');
+      return {
+        async findOne(filter) {
+          query = filter;
+          return {
+            OrderNumber: 'PE-12',
+            OrderStatus: 'Cancelled',
+            OrderDate: new Date('2026-12-06T04:00:00.000Z'),
+            RejectedAt: lastUpdated,
+            CustomerName: 'Private Customer',
+            CustomerPhone: '09171234567'
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(await getOrderTrackingStatus(database, token), {
+    orderNumber: 'PE-12',
+    status: 'Rejected',
+    lastUpdated: lastUpdated.toISOString()
+  });
+  assert.deepEqual(query, {
+    TrackingTokenHash: createHash('sha256').update(token).digest('hex')
+  });
+  assert.equal(await getOrderTrackingStatus(database, 'invalid-token'), null);
 });
 
 test('accepting a pending order adds it to the queue exactly once', async () => {

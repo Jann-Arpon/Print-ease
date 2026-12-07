@@ -6,6 +6,7 @@ const checkoutForm = document.querySelector('[data-checkout-form]');
 const checkoutStatus = document.querySelector('[data-checkout-status]');
 const checkoutButton = document.querySelector('[data-checkout-submit]');
 let checkoutAvailable = false;
+let orderSubmitted = false;
 
 const formatCartFileSize = bytes => bytes < 1024
   ? `${bytes} bytes`
@@ -140,7 +141,7 @@ const renderCartItems = async () => {
 if (checkoutForm) {
   checkoutForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!checkoutForm.reportValidity()) {
+    if (orderSubmitted || !checkoutForm.reportValidity()) {
       return;
     }
 
@@ -184,17 +185,35 @@ if (checkoutForm) {
         throw new Error(result.error || 'Could not submit your order.');
       }
 
-      await window.PrintEaseCart.clear();
-      await renderCartItems();
-      await updateCartCount();
+      orderSubmitted = true;
+      let cartCleanupFailed = false;
+      try {
+        await window.PrintEaseCart.clear();
+        await renderCartItems();
+        await updateCartCount();
+      } catch (error) {
+        console.error('The order was submitted, but its local cart could not be cleared.', error);
+        cartCleanupFailed = true;
+      }
+
       checkoutForm.reset();
-      cartStatus.textContent = `Order ${result.orderNumber} submitted for staff review. Online payment is not automatically verified yet.`;
+      checkoutForm.hidden = true;
+      cartStatus.replaceChildren(document.createTextNode(
+        `Order ${result.orderNumber} submitted. Save this private link to check status updates.`
+      ));
+      if (cartCleanupFailed) {
+        cartStatus.append(document.createTextNode(' Your cart is still saved here; do not submit it again.'));
+      }
+      const trackingLink = document.createElement('a');
+      trackingLink.href = `track-order.html#${encodeURIComponent(result.trackingToken)}`;
+      trackingLink.textContent = `Track order ${result.orderNumber}`;
+      cartStatus.append(document.createElement('br'), trackingLink);
       checkoutStatus.textContent = '';
     } catch (error) {
       console.error('Could not submit the order.', error);
       checkoutStatus.textContent = error.message || 'Could not submit your order. Please try again.';
     } finally {
-      checkoutButton.disabled = !checkoutAvailable;
+      checkoutButton.disabled = !checkoutAvailable || orderSubmitted;
     }
   });
 }

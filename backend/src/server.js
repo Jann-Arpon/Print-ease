@@ -14,6 +14,7 @@ import {
   advanceProductionOrder,
   createPendingOrder,
   deleteOrder,
+  getOrderTrackingStatus,
   listAdminOrders,
   OrderError,
   prepareOrderDraft,
@@ -95,6 +96,10 @@ const start = async () => {
     { $max: { value: highestOrderNumber } },
     { upsert: true }
   );
+  await database.collection('Orders').createIndex(
+    { TrackingTokenHash: 1 },
+    { unique: true, sparse: true, name: 'tracking_token_hash_unique' }
+  );
 
   const sessionStore = MongoStore.create({
     client: mongoClient,
@@ -121,6 +126,12 @@ const start = async () => {
   const orderLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  const trackingLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
     standardHeaders: true,
     legacyHeaders: false
   });
@@ -323,6 +334,16 @@ const start = async () => {
       deleted: true,
       cloudinaryCleanupFailed: cleanup.failed
     });
+  });
+
+  app.post('/api/order-tracking', trackingLimiter, async (request, response) => {
+    response.set('Cache-Control', 'no-store');
+    const order = await getOrderTrackingStatus(database, request.body?.token);
+    if (!order) {
+      response.status(404).json({ error: 'This tracking link is invalid or unavailable.' });
+      return;
+    }
+    response.json({ order });
   });
 
   app.post('/api/orders', orderLimiter, (request, response, next) => {

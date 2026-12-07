@@ -54,6 +54,10 @@ Checkout only accepts online payment by `GCash` / InstaPay QR. New orders
 default to this method; in-person payment choices are rejected.
 New orders receive sequential order numbers such as `PE-01` and `PE-02`; existing
 order numbers are preserved.
+Each new order also receives a private tracking link shown after checkout. The
+link reveals only the order number and current status, and refreshes automatically
+while open. Keep it private; the backend stores only a hash of its random token.
+Older orders created before tracking was added do not have tracking links.
 From the production queue, staff can advance orders through `Processing`,
 `Ready for Pickup`, and `Completed`. The order and queue status updates are
 saved together in a MongoDB transaction.

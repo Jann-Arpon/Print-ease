@@ -1,4 +1,11 @@
 export { OrderError } from './order-errors.js';
 export { calculateTarpaulinUnitPriceCents, prepareOrderDraft } from './order-checkout.js';
 export { createPendingOrder } from './order-persistence.js';
-export { acceptPendingOrder, advanceProductionOrder, deleteOrder, listAdminOrders, rejectPendingOrder } from './order-management.js';
+export {
+  acceptPendingOrder,
+  advanceProductionOrder,
+  deleteOrder,
+  getOrderTrackingStatus,
+  listAdminOrders,
+  rejectPendingOrder
+} from './order-management.js';

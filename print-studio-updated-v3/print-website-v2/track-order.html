@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Privately check the status of your ALJ Print Services order.">
+  <meta name="referrer" content="no-referrer">
+  <title>Track Order | ALJ Print Services</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/cart.css">
+  <script src="js/track-order.js" defer></script>
+</head>
+<body>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a class="brand-lockup" href="index.html">ALJ PRINT SERVICES</a>
+    </header>
+
+    <main class="order-tracking-main">
+      <a class="back-home" href="services.html">← Back to services</a>
+      <h1>Track your order</h1>
+      <p class="order-tracking-note">This private link shows status only. Keep it saved; anyone with the link can view this order's status.</p>
+      <section class="order-tracking-card" aria-live="polite">
+        <p class="order-tracking-message" data-tracking-message role="status">Loading your order status...</p>
+        <dl class="order-tracking-details" data-tracking-details hidden>
+          <div>
+            <dt>Order</dt>
+            <dd data-tracking-number></dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd data-tracking-status></dd>
+          </div>
+          <div>
+            <dt>Last updated</dt>
+            <dd data-tracking-updated></dd>
+          </div>
+        </dl>
+        <button class="checkout-submit" data-tracking-refresh type="button">Refresh status</button>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a href="services.html" class="footer-back-link">← ALL SERVICES</a>
+      <span>© ALJ PRINT SERVICES</span>
+    </footer>
+  </div>
+</body>
+</html>
