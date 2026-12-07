@@ -23,6 +23,27 @@ and staff can review new orders.
 7. Run `npm run dev` and open `http://localhost:3000/cart.html` or
    `http://localhost:3000/login.html`.
 
+## Deploy to Render
+
+The repository-root `render.yaml` defines a Node web service that builds and
+starts the backend from `backend/` and auto-deploys commits from `vince-work`.
+Create a Blueprint in Render from this repository and keep the repository root
+as the service root directory; the backend serves the website from a sibling
+folder, so setting the root directory to `backend` would omit those files.
+
+When prompted, provide `MONGODB_URI` and the three Cloudinary values. The
+Blueprint sets `MONGODB_DATABASE` to `PrintEase`, generates a stable
+`SESSION_SECRET`, and sets `NODE_ENV` to `production`; Render supplies `PORT`.
+Configure MongoDB Atlas network access so the Render service can connect.
+
+After deployment, create an admin account once against the same MongoDB
+database with `npm run admin:create`, providing `ADMIN_USERNAME` and
+`ADMIN_PASSWORD` temporarily. Run `npm run seed:catalog` once as well if custom
+tarpaulin orders will be offered. These commands can be run from the backend
+directory using the production database credentials; remove the temporary
+admin credentials afterward. Checkout requires both Cloudinary and an active
+admin account.
+
 `/api/health` confirms MongoDB connectivity. Each upload is limited to 20 MB,
 with a 50 MB combined limit per order.
 Checkout saves `Pending` orders with `Unpaid` payment status; accepting an
