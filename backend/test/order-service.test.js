@@ -429,6 +429,7 @@ test('production status advances in order and updates the queue entry', async ()
     order: { _id: orderId, OrderStatus: 'Queued' },
     queue: { OrderID: orderId, QueueStatus: 'Waiting' }
   };
+  const stockUpdates = [];
   const database = {
     collection(name) {
       if (name === 'Orders') {
@@ -473,6 +474,7 @@ test('production status advances in order and updates the queue entry', async ()
             if (!item || item.QuantityInStock < required) {
               return { matchedCount: 0 };
             }
+            stockUpdates.push({ itemName: item.ItemName, amount: update.$inc.QuantityInStock });
             item.QuantityInStock += Number(update.$inc.QuantityInStock.toString());
             item.LastUpdated = update.$set.LastUpdated;
             return { matchedCount: 1 };
@@ -528,6 +530,13 @@ test('production status advances in order and updates the queue entry', async ()
     stockItems.map(item => item.QuantityInStock),
     [6, 8, 5, 9.4, 9.4, 9.4, 9.4]
   );
+  const updatesByName = new Map(stockUpdates.map(update => [update.itemName, update.amount]));
+  assert.equal(updatesByName.get('Plain Paper - A4'), -4);
+  assert.equal(updatesByName.get('Blank T-Shirt - Cotton - Medium'), -2);
+  assert.equal(updatesByName.get('Tarpaulin Material (sq ft)'), -15);
+  for (const color of ['Black', 'Cyan', 'Magenta', 'Yellow']) {
+    assert.ok(updatesByName.get(`${color} Ink (mL)`) instanceof Decimal128);
+  }
   await assert.rejects(
     advanceProductionOrder({
       client,

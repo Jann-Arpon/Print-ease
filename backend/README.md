@@ -67,7 +67,9 @@ saved together in a MongoDB transaction.
 The admin panel's Inventory tab reads `InventoryItem` records and lets staff
 add, edit, or remove items. Stock quantity and reorder level must be
 non-negative whole numbers except `Ink` and `Tarpaulin`, which support up to
-three decimal places. Each successful add or edit updates `LastUpdated`.
+three decimal places. The MongoDB `InventoryItem` validator must allow BSON
+`decimal` values for those categories' stock and reorder fields while retaining
+whole-number validation for other categories. Each successful add or edit updates `LastUpdated`.
 The separate Ink tab reads and updates four CMYK stock items from the same
 `InventoryItem` collection; it does not create a separate collection. Add
 `Black Ink (mL)`, `Cyan Ink (mL)`, `Magenta Ink (mL)`, and `Yellow Ink (mL)`,

@@ -178,14 +178,20 @@ const deductOrderInventory = async (database, orderId, session) => {
   }
 
   for (const { item, requirement } of deductions) {
-    const amount = Decimal128.fromString(requirement.quantity.toFixed(3));
+    const usesWholeUnits = Number.isInteger(requirement.quantity);
+    const amount = usesWholeUnits
+      ? requirement.quantity
+      : Decimal128.fromString(requirement.quantity.toFixed(3));
+    const decrement = usesWholeUnits
+      ? -requirement.quantity
+      : Decimal128.fromString((-requirement.quantity).toFixed(3));
     const result = await inventory.updateOne(
       {
         _id: item._id,
         QuantityInStock: { $gte: amount }
       },
       {
-        $inc: { QuantityInStock: Decimal128.fromString((-requirement.quantity).toFixed(3)) },
+        $inc: { QuantityInStock: decrement },
         $set: { LastUpdated: new Date() }
       },
       { session }
