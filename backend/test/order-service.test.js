@@ -8,6 +8,7 @@ import {
   calculateTarpaulinUnitPriceCents,
   createPendingOrder,
   deleteOrder,
+  getAvailableOrderTrackingTokens,
   getOrderTrackingStatus,
   listAdminOrders,
   prepareOrderDraft,
@@ -342,6 +343,44 @@ test('tracking tokens return only order status details and reject invalid tokens
     TrackingTokenHash: createHash('sha256').update(token).digest('hex')
   });
   assert.equal(await getOrderTrackingStatus(database, 'invalid-token'), null);
+});
+
+test('saved tracking links can be checked together and only existing links are returned', async () => {
+  const availableToken = 'ab'.repeat(32);
+  const deletedToken = 'cd'.repeat(32);
+  const availableHash = createHash('sha256').update(availableToken).digest('hex');
+  let query;
+  const database = {
+    collection(name) {
+      assert.equal(name, 'Orders');
+      return {
+        find(filter, options) {
+          query = { filter, options };
+          return {
+            async toArray() {
+              return [{ TrackingTokenHash: availableHash }];
+            }
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(
+    await getAvailableOrderTrackingTokens(database, [availableToken, deletedToken]),
+    [availableToken]
+  );
+  assert.deepEqual(query, {
+    filter: {
+      TrackingTokenHash: {
+        $in: [
+          availableHash,
+          createHash('sha256').update(deletedToken).digest('hex')
+        ]
+      }
+    },
+    options: { projection: { TrackingTokenHash: 1 } }
+  });
 });
 
 test('accepting a pending order adds it to the queue exactly once', async () => {

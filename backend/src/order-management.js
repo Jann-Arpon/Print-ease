@@ -254,6 +254,29 @@ export const getOrderTrackingStatus = async (database, token) => {
   };
 };
 
+export const getAvailableOrderTrackingTokens = async (database, tokens) => {
+  if (
+    !Array.isArray(tokens)
+    || tokens.length > 1000
+    || !tokens.every(token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token))
+  ) {
+    throw new OrderError('Saved order tracking details are invalid.', 400);
+  }
+  if (!tokens.length) {
+    return [];
+  }
+
+  const hashesByToken = new Map(
+    tokens.map(token => [token, createHash('sha256').update(token).digest('hex')])
+  );
+  const orders = await database.collection('Orders').find(
+    { TrackingTokenHash: { $in: [...hashesByToken.values()] } },
+    { projection: { TrackingTokenHash: 1 } }
+  ).toArray();
+  const availableHashes = new Set(orders.map(order => order.TrackingTokenHash));
+  return tokens.filter(token => availableHashes.has(hashesByToken.get(token)));
+};
+
 export const listAdminOrders = async (database, status) => {
   const orderFilter = status === 'Rejected'
     ? { OrderStatus: 'Cancelled', RejectedAt: { $exists: true } }

@@ -5,6 +5,7 @@ export {
   acceptPendingOrder,
   advanceProductionOrder,
   deleteOrder,
+  getAvailableOrderTrackingTokens,
   getOrderTrackingStatus,
   listAdminOrders,
   rejectPendingOrder

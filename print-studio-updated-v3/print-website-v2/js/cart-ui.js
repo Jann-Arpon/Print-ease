@@ -9,6 +9,7 @@ const checkoutStatus = document.querySelector('[data-checkout-status]');
 const checkoutButton = document.querySelector('[data-checkout-submit]');
 let checkoutAvailable = false;
 let orderSubmitted = false;
+let savedOrdersCheckInProgress = false;
 
 const renderSavedOrders = () => {
   if (!savedOrdersList) {
@@ -59,6 +60,48 @@ const renderSavedOrders = () => {
   } catch (error) {
     console.error('Could not load saved order links.', error);
     savedOrdersStatus.textContent = error.message || 'Could not load saved order links.';
+  }
+};
+
+const reconcileSavedOrders = async () => {
+  if (savedOrdersCheckInProgress) {
+    return;
+  }
+  savedOrdersCheckInProgress = true;
+
+  try {
+    const orders = window.PrintEaseOrderTracking.getOrders();
+    if (!orders.length) {
+      renderSavedOrders();
+      return;
+    }
+
+    const response = await fetch('/api/order-tracking/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokens: orders.map(order => order.trackingToken) })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || 'Could not verify saved order links.');
+    }
+    if (!Array.isArray(result.availableTokens)) {
+      throw new Error('The saved order link check returned an invalid response.');
+    }
+
+    const availableTokens = new Set(result.availableTokens);
+    orders
+      .filter(order => !availableTokens.has(order.trackingToken))
+      .forEach(order => window.PrintEaseOrderTracking.removeOrder(order.orderNumber));
+    renderSavedOrders();
+  } catch (error) {
+    console.error('Could not verify saved order links.', error);
+    renderSavedOrders();
+    if (savedOrdersStatus) {
+      savedOrdersStatus.textContent = 'Could not verify saved order links. They have been kept; try again later.';
+    }
+  } finally {
+    savedOrdersCheckInProgress = false;
   }
 };
 
@@ -308,6 +351,7 @@ if (checkoutForm) {
 
 window.addEventListener('cart:updated', updateCartCount);
 updateCartCount();
-renderSavedOrders();
+reconcileSavedOrders();
+window.setInterval(reconcileSavedOrders, 60_000);
 renderCartItems();
 checkCheckoutAvailability();
