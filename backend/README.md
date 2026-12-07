@@ -18,8 +18,8 @@ and staff can review new orders.
    from `.env` after the command succeeds. To add another admin, set new
    values and run the command again.
 5. Add your Cloudinary cloud name, API key, and API secret to `.env`.
-6. Run `npm run seed:catalog` once to add the custom tarpaulin price to the
-   `Merchandise` collection.
+6. Run `npm run seed:catalog` to add the custom tarpaulin and standard mug
+   prices to the `Merchandise` collection.
 7. Run `npm run dev` and open `http://localhost:3000/cart.html` or
    `http://localhost:3000/login.html`.
 
@@ -39,10 +39,10 @@ Configure MongoDB Atlas network access so the Render service can connect.
 After deployment, create an admin account once against the same MongoDB
 database with `npm run admin:create`, providing `ADMIN_USERNAME` and
 `ADMIN_PASSWORD` temporarily. Run `npm run seed:catalog` once as well if custom
-tarpaulin orders will be offered. These commands can be run from the backend
-directory using the production database credentials; remove the temporary
-admin credentials afterward. Checkout requires both Cloudinary and an active
-admin account.
+tarpaulin or standard mug orders will be offered. These commands can be run from
+the backend directory using the production database credentials; remove the
+temporary admin credentials afterward. Checkout requires both Cloudinary and an
+active admin account.
 
 `/api/health` confirms MongoDB connectivity. Each upload is limited to 20 MB,
 with a 50 MB combined limit per order.
@@ -74,11 +74,13 @@ The separate Ink tab reads and updates four CMYK stock items from the same
 `InventoryItem` collection; it does not create a separate collection. Add
 `Black Ink (mL)`, `Cyan Ink (mL)`, `Magenta Ink (mL)`, and `Yellow Ink (mL)`,
 each in category `Ink`. Starting production deducts paper sheets, T-shirt
-blanks, tarp square footage, and 1 mL of each ink color per printed sheet/item
-(4 mL total) in the same transaction as the status change. Tarp square-foot
-deductions are rounded up to whole units.
+blanks, standard blank mugs, tarp square footage, and 1 mL of each ink color per
+printed sheet/item (4 mL total) in the same transaction as the status change.
+Tarp square-foot deductions are rounded up to whole units. Mug checkout uses
+the standard 8 × 3.5 in product at the catalog price and requires
+`Blank Mug - Standard` in category `Mug` for production.
 Inventory uses these exact ink names, the paper names in the catalog, the
-`Blank T-Shirt - <type> - <size>` names, and
+`Blank T-Shirt - <type> - <size>` names, `Blank Mug - Standard` / `Mug`, and
 `Tarpaulin Material (sq ft)` / `Tarpaulin`. Missing, duplicate, or insufficient
 stock blocks production and reports the affected item. Enter each color's
 actual amount in millilitres before starting production.
@@ -93,9 +95,9 @@ The local session secret is generated at startup if `SESSION_SECRET` is blank,
 which signs out admins after a server restart. Set a stable random secret in
 production and serve the app over HTTPS.
 
-On paper, tarp, and T-shirt order pages, `Print Now` opens direct checkout for
-that single design; `Add To Cart` keeps the multi-item cart flow. Both create
-orders for staff review. The checkout's QR button displays the provided
+On paper, tarp, T-shirt, and mug order pages, `Print Now` opens direct checkout
+for that single design; `Add To Cart` keeps the multi-item cart flow. Both
+create orders for staff review. The checkout's QR button displays the provided
 InstaPay QR code; the order is recorded as `GCash` / `Unpaid` because the site
 cannot verify payments until an API is integrated. The QR overlay's `Done`
 button only closes the overlay and does not confirm or mark a payment as paid.

@@ -1,12 +1,13 @@
 import { OrderError } from './order-errors.js';
 
 const maxOrderItems = 10;
-const allowedForms = new Set(['paperOrderForm', 'tarpOrderForm', 'tshirtOrderForm']);
+const allowedForms = new Set(['paperOrderForm', 'tarpOrderForm', 'tshirtOrderForm', 'mugOrderForm']);
 const allowedPaymentMethods = new Set(['GCash']);
 const fileTypesByForm = {
   paperOrderForm: new Set(['application/pdf']),
   tarpOrderForm: new Set(['image/png', 'image/jpeg']),
-  tshirtOrderForm: new Set(['image/png', 'image/jpeg'])
+  tshirtOrderForm: new Set(['image/png', 'image/jpeg']),
+  mugOrderForm: new Set(['image/png', 'image/jpeg'])
 };
 
 const cleanString = (value, label, maxLength) => {
@@ -210,6 +211,34 @@ const prepareTshirtItem = async (database, options, summary, file) => {
   };
 };
 
+const prepareMugItem = async (database, options, summary, file) => {
+  if (options.mugType !== 'Standard') {
+    throw new OrderError('The selected mug option is invalid.');
+  }
+  const quantity = parsePositiveInteger(options.quantity, 'Quantity', 100);
+  const product = await database.collection('Merchandise').findOne({
+    ProductName: 'Mug Printing - Standard',
+    AvailabilityStatus: 'Available'
+  });
+  if (!product) {
+    throw new OrderError('The standard mug catalog item has not been configured.', 503);
+  }
+
+  const unitPriceCents = decimalToCents(product.BasePrice);
+  return {
+    itemType: 'Merchandise',
+    printOptionId: null,
+    merchandiseId: product._id,
+    productName: 'Mug printing',
+    quantity,
+    unitPriceCents,
+    subtotalCents: unitPriceCents * quantity,
+    options: { ...options, mugType: 'Standard' },
+    summary,
+    file
+  };
+};
+
 export const prepareOrderDraft = async (database, checkout, files) => {
   if (!checkout || typeof checkout !== 'object' || Array.isArray(checkout)) {
     throw new OrderError('Checkout details are invalid.');
@@ -243,11 +272,23 @@ export const prepareOrderDraft = async (database, checkout, files) => {
 
     const options = normalizeOptions(item.options);
     const summary = normalizeSummary(item.summary);
-    const preparedItem = item.formId === 'paperOrderForm'
-      ? await preparePaperItem(database, item, options, summary, file)
-      : item.formId === 'tarpOrderForm'
-        ? await prepareTarpItem(database, options, summary, file)
-        : await prepareTshirtItem(database, options, summary, file);
+    let preparedItem;
+    switch (item.formId) {
+      case 'paperOrderForm':
+        preparedItem = await preparePaperItem(database, item, options, summary, file);
+        break;
+      case 'tarpOrderForm':
+        preparedItem = await prepareTarpItem(database, options, summary, file);
+        break;
+      case 'tshirtOrderForm':
+        preparedItem = await prepareTshirtItem(database, options, summary, file);
+        break;
+      case 'mugOrderForm':
+        preparedItem = await prepareMugItem(database, options, summary, file);
+        break;
+      default:
+        throw new OrderError('A cart item is not currently supported for online checkout.');
+    }
     totalCents += preparedItem.subtotalCents;
     if (!Number.isSafeInteger(totalCents)) {
       throw new OrderError('The order total is too large.');

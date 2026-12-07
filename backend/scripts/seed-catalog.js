@@ -12,22 +12,36 @@ const client = new MongoClient(mongoUri);
 try {
   await client.connect();
   const database = client.db(databaseName);
-  const result = await database.collection('Merchandise').updateOne(
-    { ProductName: 'Custom Tarpaulin (per sq. ft.)' },
+  const catalogItems = [
     {
-      $setOnInsert: {
-        ProductName: 'Custom Tarpaulin (per sq. ft.)',
-        Description: 'Custom dimensions; base rate is ₱15 per square foot.',
-        BasePrice: Decimal128.fromString('15.00'),
-        AvailabilityStatus: 'Available',
-        InventoryID: null
-      }
+      productName: 'Custom Tarpaulin (per sq. ft.)',
+      description: 'Custom dimensions; base rate is ₱15 per square foot.',
+      basePrice: '15.00'
     },
-    { upsert: true }
-  );
-  console.log(result.upsertedCount
-    ? 'Custom tarpaulin catalog item created.'
-    : 'Custom tarpaulin catalog item already exists.');
+    {
+      productName: 'Mug Printing - Standard',
+      description: 'Standard 8 x 3.5 in mug printing.',
+      basePrice: '200.00'
+    }
+  ];
+  for (const item of catalogItems) {
+    const result = await database.collection('Merchandise').updateOne(
+      { ProductName: item.productName },
+      {
+        $setOnInsert: {
+          ProductName: item.productName,
+          Description: item.description,
+          BasePrice: Decimal128.fromString(item.basePrice),
+          AvailabilityStatus: 'Available',
+          InventoryID: null
+        }
+      },
+      { upsert: true }
+    );
+    console.log(result.upsertedCount
+      ? `${item.productName} catalog item created.`
+      : `${item.productName} catalog item already exists.`);
+  }
 } finally {
   await client.close();
 }

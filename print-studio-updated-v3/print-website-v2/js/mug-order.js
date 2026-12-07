@@ -8,9 +8,26 @@ if (mugFile) {
   const mugNavigation = document.querySelector('.mug-navigation');
   const mugError = document.querySelector('#mugError');
   const mugBackLink = document.querySelector('.mug-back-link');
+  const mugQuantity = document.querySelector('#mugQuantity');
+  const mugPriceTotal = document.querySelector('#mugPriceTotal');
   let currentMugStep = 0;
+  const mugPrice = 200;
   const acceptedTypes = ['image/png', 'image/jpeg'];
   const acceptedExtensions = ['.png', '.jpg', '.jpeg'];
+
+  const getMugQuantity = () => mugQuantity.valueAsNumber;
+  const hasValidMugQuantity = () => Number.isSafeInteger(getMugQuantity())
+    && getMugQuantity() >= 1
+    && getMugQuantity() <= 100;
+
+  const updateMugPriceTotal = () => {
+    const quantity = getMugQuantity();
+    const isValid = hasValidMugQuantity();
+    mugQuantity.setAttribute('aria-invalid', String(!isValid));
+    mugPriceTotal.textContent = isValid
+      ? `Estimated total for ${quantity} ${quantity === 1 ? 'mug' : 'mugs'}: ₱${(mugPrice * quantity).toFixed(2)}`
+      : 'Enter a whole-number quantity between 1 and 100.';
+  };
 
   const getMugFileError = () => {
     const file = mugFile.files[0];
@@ -61,13 +78,13 @@ if (mugFile) {
   const fillMugSummary = () => {
     const file = mugFile.files[0];
     const extension = file.name.split('.').pop().toLowerCase();
+    document.querySelector('#summaryQuantity').textContent = String(getMugQuantity());
     document.querySelector('#summaryFile').textContent = file.name;
     document.querySelector('#summaryFormat').textContent = extension.toUpperCase();
     document.querySelector('#summaryFileSize').textContent = formatFileSize(file.size);
     document.querySelector('#summaryComments').textContent = document.querySelector('#mugComments').value.trim() || 'No additional instructions';
+    document.querySelector('#summaryPrice').textContent = `₱${(mugPrice * getMugQuantity()).toFixed(2)}`;
   };
-
-  // Mug comments added
 
   mugBackLink.addEventListener('click', event => {
     event.preventDefault();
@@ -79,6 +96,11 @@ if (mugFile) {
   });
 
   mugNext.addEventListener('click', () => {
+    if (!hasValidMugQuantity()) {
+      mugError.textContent = 'Enter a whole-number quantity between 1 and 100.';
+      mugError.hidden = false;
+      return;
+    }
     const error = getMugFileError();
     if (error) {
       mugError.textContent = error;
@@ -87,6 +109,13 @@ if (mugFile) {
     }
     fillMugSummary();
     showMugStep(currentMugStep + 1);
+  });
+
+  mugQuantity.addEventListener('input', () => {
+    updateMugPriceTotal();
+    if (currentMugStep === 0 && hasValidMugQuantity()) {
+      mugError.hidden = true;
+    }
   });
 
   mugFile.addEventListener('change', () => {
@@ -102,5 +131,6 @@ if (mugFile) {
       : 'PNG or JPG/JPEG only. Your file stays on this device.';
   });
 
+  updateMugPriceTotal();
   showMugStep(0);
 }

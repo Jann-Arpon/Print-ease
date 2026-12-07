@@ -107,6 +107,21 @@ const getInventoryRequirements = orderItems => {
       continue;
     }
 
+    if (options.mugType !== undefined) {
+      if (options.mugType !== 'Standard') {
+        throw new OrderError('The mug stock required for this order could not be determined.', 409);
+      }
+      addInventoryRequirement(
+        requirements,
+        'Blank Mug - Standard',
+        'Mug',
+        'pieces',
+        quantity
+      );
+      addInkRequirements(requirements, quantity);
+      continue;
+    }
+
     if (options.width !== undefined || options.height !== undefined) {
       const width = Number(options.width);
       const height = Number(options.height);

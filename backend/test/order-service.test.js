@@ -50,7 +50,11 @@ const inkStockItems = (quantities = {}) => (
   }))
 );
 
-const createDatabase = ({ paperPrice = '2.00', tarpPrice = '15.00' } = {}) => ({
+const createDatabase = ({
+  paperPrice = '2.00',
+  tarpPrice = '15.00',
+  mugPrice = '200.00'
+} = {}) => ({
   collection(name) {
     return {
       async findOne(query) {
@@ -64,6 +68,13 @@ const createDatabase = ({ paperPrice = '2.00', tarpPrice = '15.00' } = {}) => ({
           return {
             _id: new ObjectId(),
             BasePrice: Decimal128.fromString(tarpPrice),
+            AvailabilityStatus: 'Available'
+          };
+        }
+        if (name === 'Merchandise' && query.ProductName === 'Mug Printing - Standard') {
+          return {
+            _id: new ObjectId(),
+            BasePrice: Decimal128.fromString(mugPrice),
             AvailabilityStatus: 'Available'
           };
         }
@@ -141,11 +152,44 @@ test('custom tarp pricing uses dimensions, catalog rate, and quantity', async ()
   assert.equal(draft.totalCents, 18000);
 });
 
+test('standard mug checkout uses the catalog price and validates quantity', async () => {
+  const mugFile = {
+    mimetype: 'image/png',
+    originalname: 'mug.png',
+    size: 2048
+  };
+  const mugItem = {
+    formId: 'mugOrderForm',
+    options: { mugType: 'Standard', quantity: '3' },
+    summary: [{ label: 'Estimated total', value: '₱0.01' }]
+  };
+  const draft = await prepareOrderDraft(
+    createDatabase(),
+    checkout({ items: [mugItem] }),
+    [mugFile]
+  );
+
+  assert.equal(draft.items[0].productName, 'Mug printing');
+  assert.equal(draft.items[0].quantity, 3);
+  assert.equal(draft.items[0].unitPriceCents, 20_000);
+  assert.equal(draft.totalCents, 60_000);
+  assert.equal(draft.items[0].options.mugType, 'Standard');
+
+  await assert.rejects(
+    prepareOrderDraft(
+      createDatabase(),
+      checkout({ items: [{ ...mugItem, options: { ...mugItem.options, quantity: '0' } }] }),
+      [mugFile]
+    ),
+    /Quantity must be a whole number/
+  );
+});
+
 test('checkout rejects unsupported services instead of accepting arbitrary cart data', async () => {
   await assert.rejects(
     prepareOrderDraft(createDatabase(), checkout({
       items: [{
-        formId: 'mugOrderForm',
+        formId: 'unknownOrderForm',
         options: {},
         summary: []
       }]
@@ -398,6 +442,13 @@ test('production status advances in order and updates the queue entry', async ()
     {
       Quantity: 2,
       Options: {
+        mugType: 'Standard'
+      },
+      ProductName: 'Mug printing'
+    },
+    {
+      Quantity: 2,
+      Options: {
         width: '2.25',
         height: '3'
       },
@@ -422,6 +473,12 @@ test('production status advances in order and updates the queue entry', async ()
       ItemName: 'Tarpaulin Material (sq ft)',
       ItemCategory: 'Tarpaulin',
       QuantityInStock: 20
+    },
+    {
+      _id: new ObjectId(),
+      ItemName: 'Blank Mug - Standard',
+      ItemCategory: 'Mug',
+      QuantityInStock: 10
     },
     ...inkStockItems()
   ];
@@ -528,14 +585,15 @@ test('production status advances in order and updates the queue entry', async ()
   assert.equal(state.order.CompletedBy, 'admin');
   assert.deepEqual(
     stockItems.map(item => item.QuantityInStock),
-    [6, 8, 6, 2, 2, 2, 2]
+    [6, 8, 6, 8, 0, 0, 0, 0]
   );
   const updatesByName = new Map(stockUpdates.map(update => [update.itemName, update.amount]));
   assert.equal(updatesByName.get('Plain Paper - A4'), -4);
   assert.equal(updatesByName.get('Blank T-Shirt - Cotton - Medium'), -2);
   assert.equal(updatesByName.get('Tarpaulin Material (sq ft)'), -14);
+  assert.equal(updatesByName.get('Blank Mug - Standard'), -2);
   for (const color of ['Black', 'Cyan', 'Magenta', 'Yellow']) {
-    assert.equal(updatesByName.get(`${color} Ink (mL)`), -8);
+    assert.equal(updatesByName.get(`${color} Ink (mL)`), -10);
   }
   await assert.rejects(
     advanceProductionOrder({
@@ -549,12 +607,19 @@ test('production status advances in order and updates the queue entry', async ()
   );
   assert.deepEqual(
     stockItems.map(item => item.QuantityInStock),
-    [6, 8, 6, 2, 2, 2, 2]
+    [6, 8, 6, 8, 0, 0, 0, 0]
   );
 });
 
 test('production cannot start when required stock is missing or insufficient', async () => {
-  for (const { stockItems, expectedMessage } of [
+  for (const { stockItems, expectedMessage, orderItems = [{
+    Quantity: 2,
+    Options: {
+      paperType: 'plain',
+      paperSize: 'A4'
+    },
+    ProductName: 'Paper printing'
+  }] } of [
     {
       stockItems: [{
         _id: new ObjectId(),
@@ -581,6 +646,20 @@ test('production cannot start when required stock is missing or insufficient', a
         QuantityInStock: 10
       }, ...inkStockItems({ Cyan: 1 })],
       expectedMessage: /Not enough mL for "Cyan Ink \(mL\)"/
+    },
+    {
+      stockItems: [{
+        _id: new ObjectId(),
+        ItemName: 'Blank Mug - Standard',
+        ItemCategory: 'Mug',
+        QuantityInStock: 1
+      }, ...inkStockItems()],
+      orderItems: [{
+        Quantity: 2,
+        Options: { mugType: 'Standard' },
+        ProductName: 'Mug printing'
+      }],
+      expectedMessage: /Not enough pieces for "Blank Mug - Standard"/
     }
   ]) {
     const orderId = new ObjectId();
@@ -610,14 +689,7 @@ test('production cannot start when required stock is missing or insufficient', a
             find() {
               return {
                 async toArray() {
-                  return [{
-                    Quantity: 2,
-                    Options: {
-                      paperType: 'plain',
-                      paperSize: 'A4'
-                    },
-                    ProductName: 'Paper printing'
-                  }];
+                  return orderItems;
                 }
               };
             }
