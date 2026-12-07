@@ -113,36 +113,35 @@
 
 .checkout-payment-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.checkout-payment-choice {
-  display: flex;
+.checkout-payment-options p {
+  margin: 0;
+}
+
+.checkout-payment-qr-button {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.checkout-payment-qr-button:hover {
+  color: #fff;
+  background: #333;
+}
+
+.checkout-payment-qr-button:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 3px;
+}
+
+.checkout-payment-qr-button {
   min-height: 48px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   padding: 8px 12px;
   border: 1px solid #000;
-  color: #000;
-  background: #fff;
-  font-weight: bold;
-}
-
-.checkout-payment-choice--selected {
   color: #fff;
   background: #000;
-}
-
-.checkout-payment-choice:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.checkout-payment-choice span {
-  font-size: 12px;
-  font-weight: normal;
+  font-weight: bold;
 }
 
 body.payment-qr-open {

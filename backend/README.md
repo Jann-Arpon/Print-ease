@@ -27,7 +27,8 @@ and staff can review new orders.
 with a 50 MB combined limit per order.
 Checkout saves `Pending` orders with `Unpaid` payment status; accepting an
 order changes its status to `Queued` and creates a `Waiting` queue entry.
-Payment method is recorded as `Pay in Person` or `GCash`.
+Checkout only accepts online payment by `GCash` / InstaPay QR. New orders
+default to this method; in-person payment choices are rejected.
 New orders receive sequential order numbers such as `PE-01` and `PE-02`; existing
 order numbers are preserved.
 From the production queue, staff can advance orders through `Processing`,
@@ -49,10 +50,10 @@ production and serve the app over HTTPS.
 
 On paper, tarp, and T-shirt order pages, `Print Now` opens direct checkout for
 that single design; `Add To Cart` keeps the multi-item cart flow. Both create
-orders for staff review. `Pay Online` displays the provided InstaPay QR code;
-the order is recorded as `GCash` / `Unpaid` because the site cannot verify
-payments until an API is integrated. The QR overlay's `Done` button only closes
-the overlay and does not confirm or mark a payment as paid.
+orders for staff review. The checkout's QR button displays the provided
+InstaPay QR code; the order is recorded as `GCash` / `Unpaid` because the site
+cannot verify payments until an API is integrated. The QR overlay's `Done`
+button only closes the overlay and does not confirm or mark a payment as paid.
 
 ## Order-service modules
 

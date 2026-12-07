@@ -106,8 +106,6 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
     paymentStatus: 'Unpaid',
     fulfillmentMethod: 'Pickup',
     totalAmount: (draft.totalCents / 100).toFixed(2),
-    message: draft.paymentMethod === 'GCash'
-      ? 'Your order is awaiting admin review. Online payment has not been verified.'
-      : 'Your order is awaiting admin review. Payment is due in person.'
+    message: 'Your order is awaiting admin review. Online payment has not been verified.'
   };
 };

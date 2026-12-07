@@ -27,7 +27,7 @@
       <div class="cart-items" data-cart-items></div>
       <section class="checkout-panel" data-checkout-panel hidden aria-labelledby="checkoutTitle">
         <h2 id="checkoutTitle">Checkout</h2>
-        <p>Orders are reviewed by staff before they enter the production queue. Online payment is not automatically verified yet.</p>
+        <p>Pay online with InstaPay. Staff review every order; payment is not automatically verified yet.</p>
         <form class="checkout-form" data-checkout-form>
           <label for="checkoutName">Your name
             <input id="checkoutName" name="customerName" type="text" autocomplete="name" maxlength="100" required>
@@ -35,11 +35,11 @@
           <label for="checkoutPhone">Phone number
             <input id="checkoutPhone" name="customerPhone" type="tel" autocomplete="tel" maxlength="25" required>
           </label>
-          <div class="checkout-payment-options" role="group" aria-label="Payment method">
-            <button class="checkout-payment-choice checkout-payment-choice--selected" type="button" data-payment-choice="Pay in Person" aria-pressed="true">Pay in Person</button>
-            <button class="checkout-payment-choice" type="button" data-payment-choice="GCash" aria-pressed="false">Pay Online <span>InstaPay QR</span></button>
+          <div class="checkout-payment-options">
+            <p>Payment method: <strong>GCash (online only)</strong></p>
+            <button class="checkout-payment-qr-button" type="button" data-payment-qr-open>View InstaPay QR code</button>
           </div>
-          <input type="hidden" name="paymentMethod" value="Pay in Person" data-payment-method>
+          <input type="hidden" name="paymentMethod" value="GCash">
           <p class="checkout-status" data-checkout-status role="status" aria-live="polite">Checking order availability...</p>
           <button class="checkout-submit" data-checkout-submit type="submit" disabled>Place order for review</button>
         </form>

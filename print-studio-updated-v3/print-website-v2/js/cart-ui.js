@@ -188,9 +188,7 @@ if (checkoutForm) {
       await renderCartItems();
       await updateCartCount();
       checkoutForm.reset();
-      cartStatus.textContent = paymentMethod === 'GCash'
-        ? `Order ${result.orderNumber} submitted for staff review. Payment is not automatically verified yet.`
-        : `Order ${result.orderNumber} submitted. It is pending staff review; payment is due in person.`;
+      cartStatus.textContent = `Order ${result.orderNumber} submitted for staff review. Online payment is not automatically verified yet.`;
       checkoutStatus.textContent = '';
     } catch (error) {
       console.error('Could not submit the order.', error);

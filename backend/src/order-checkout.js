@@ -2,7 +2,7 @@ import { OrderError } from './order-errors.js';
 
 const maxOrderItems = 10;
 const allowedForms = new Set(['paperOrderForm', 'tarpOrderForm', 'tshirtOrderForm']);
-const allowedPaymentMethods = new Set(['Pay in Person', 'GCash']);
+const allowedPaymentMethods = new Set(['GCash']);
 const fileTypesByForm = {
   paperOrderForm: new Set(['application/pdf']),
   tarpOrderForm: new Set(['image/png', 'image/jpeg']),
@@ -217,7 +217,7 @@ export const prepareOrderDraft = async (database, checkout, files) => {
   const customerName = cleanString(checkout.customerName, 'Name', 100);
   const customerPhone = validateCustomerPhone(checkout.customerPhone);
   const paymentMethod = checkout.paymentMethod === undefined
-    ? 'Pay in Person'
+    ? 'GCash'
     : checkout.paymentMethod;
   if (!allowedPaymentMethods.has(paymentMethod)) {
     throw new OrderError('Choose a valid payment method.');

@@ -70,7 +70,7 @@ export const listAdminOrders = async (database, status) => {
       customerPhone: customer?.PhoneNumber || 'Not provided',
       fulfillmentMethod: order.FulfillmentMethod || 'Pickup',
       totalAmount: order.TotalAmount.toString(),
-      paymentMethod: payment?.PaymentMethod || 'Pay in Person',
+      paymentMethod: payment?.PaymentMethod || 'GCash',
       paymentStatus: payment?.PaymentStatus || 'Unpaid',
       queuePosition: queueEntry?.QueuePosition || null,
       items: itemsByOrderId.get(orderKey) || []

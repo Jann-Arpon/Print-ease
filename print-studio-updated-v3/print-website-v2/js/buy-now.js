@@ -124,9 +124,7 @@ checkoutForm.addEventListener('submit', async event => {
 
     orderSubmitted = true;
     checkoutForm.hidden = true;
-    checkoutStatus.textContent = paymentMethod === 'GCash'
-      ? `Order ${result.orderNumber} submitted for staff review. Payment is not automatically verified yet.`
-      : `Order ${result.orderNumber} submitted for staff review. Payment is due in person.`;
+    checkoutStatus.textContent = `Order ${result.orderNumber} submitted for staff review. Online payment is not automatically verified yet.`;
     try {
       await window.PrintEaseCart.clearBuyNow(itemId);
     } catch (error) {

@@ -73,10 +73,17 @@ test('paper checkout prices from the database catalog, not the client summary', 
   assert.equal(draft.items[0].unitPriceCents, 200);
   assert.equal(draft.items[0].subtotalCents, 1200);
   assert.equal(draft.totalCents, 1200);
-  assert.equal(draft.paymentMethod, 'Pay in Person');
+  assert.equal(draft.paymentMethod, 'GCash');
 });
 
-test('checkout accepts the supported online payment choice and rejects unknown methods', async () => {
+test('checkout defaults to online payment and rejects in-person or unknown methods', async () => {
+  const defaultDraft = await prepareOrderDraft(
+    createDatabase(),
+    checkout(),
+    [pdfFile]
+  );
+  assert.equal(defaultDraft.paymentMethod, 'GCash');
+
   const onlineDraft = await prepareOrderDraft(
     createDatabase(),
     checkout({ paymentMethod: 'GCash' }),
@@ -84,6 +91,14 @@ test('checkout accepts the supported online payment choice and rejects unknown m
   );
   assert.equal(onlineDraft.paymentMethod, 'GCash');
 
+  await assert.rejects(
+    prepareOrderDraft(
+      createDatabase(),
+      checkout({ paymentMethod: 'Pay in Person' }),
+      [pdfFile]
+    ),
+    /Choose a valid payment method/
+  );
   await assert.rejects(
     prepareOrderDraft(
       createDatabase(),
