@@ -56,8 +56,8 @@
             <input name="itemCategory" type="text" list="inventory-categories" maxlength="60" required>
             <datalist id="inventory-categories" data-inventory-categories></datalist>
           </label>
-          <p class="admin-inventory-help">Count paper in sheets, T-shirt blanks in pieces, tarp material in sq ft, and ink in mL. Tarpaulin and Ink stock may use up to 3 decimal places.</p>
-          <p class="admin-inventory-help">For ink deductions, add Black Ink (mL), Cyan Ink (mL), Magenta Ink (mL), and Yellow Ink (mL), each in category "Ink".</p>
+          <p class="admin-inventory-help">Enter all stock quantities and reorder levels as whole numbers: paper in sheets, T-shirt blanks in pieces, tarp material in sq ft, and ink in mL. Tarp area is rounded up to the next whole sq ft for each order line.</p>
+          <p class="admin-inventory-help">For each printed unit, production deducts 1 mL from each color. Add Black Ink (mL), Cyan Ink (mL), Magenta Ink (mL), and Yellow Ink (mL), each in category "Ink".</p>
           <label>
             Quantity in stock
             <input name="quantityInStock" type="number" min="0" step="1" required>
@@ -91,7 +91,7 @@
 
       <section data-admin-section-panel="ink" hidden>
         <h2 class="admin-section-heading">CMYK ink stock</h2>
-        <p>Track Black, Cyan, Magenta, and Yellow ink in millilitres. Production estimates 0.075 mL of each color per printed sheet or item (0.3 mL total).</p>
+        <p>Track Black, Cyan, Magenta, and Yellow ink in whole millilitres. Production deducts 1 mL from each color per printed sheet or item, regardless of size.</p>
         <p class="admin-status" data-ink-status role="status" aria-live="polite">Open this tab to load ink stock.</p>
         <div class="admin-inventory-table-wrap">
           <table class="admin-inventory-table">
@@ -111,11 +111,11 @@
           <h3 data-ink-form-heading>Update ink stock</h3>
           <label>
             Quantity in stock (mL)
-            <input name="quantityInStock" type="number" min="0" step="0.001" required>
+            <input name="quantityInStock" type="number" min="0" step="1" required>
           </label>
           <label>
             Reorder at (mL)
-            <input name="reorderLevel" type="number" min="0" step="0.001" required>
+            <input name="reorderLevel" type="number" min="0" step="1" required>
           </label>
           <div class="admin-inventory-form-actions">
             <button class="admin-primary-button" type="submit" data-ink-save>Save ink stock</button>

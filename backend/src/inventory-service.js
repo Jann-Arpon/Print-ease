@@ -1,4 +1,4 @@
-import { Decimal128, Long } from 'mongodb';
+import { Long } from 'mongodb';
 
 const maximumSafeInteger = Number.MAX_SAFE_INTEGER;
 const maximumInt32 = 2_147_483_647;
@@ -20,9 +20,6 @@ const toSafeNumber = value => {
 };
 
 const toBsonStockNumber = value => {
-  if (!Number.isInteger(value)) {
-    return Decimal128.fromString(value.toFixed(3));
-  }
   return value > maximumInt32 ? Long.fromNumber(value) : value;
 };
 
@@ -37,22 +34,12 @@ const parseInventoryFields = input => {
   if (typeof itemCategory !== 'string' || !itemCategory.trim() || itemCategory.trim().length > 60) {
     throw new InventoryError('Category is required and must be 60 characters or fewer.');
   }
-  const allowsFractions = ['ink', 'tarpaulin'].includes(itemCategory.trim().toLowerCase());
   for (const [label, value] of [
     ['Stock quantity', quantityInStock],
     ['Reorder level', reorderLevel]
   ]) {
-    const isValidValue = allowsFractions
-      ? Number.isFinite(value)
-        && Number(value.toFixed(3)) === value
-        && value >= 0
-        && value <= maximumSafeInteger
-      : Number.isSafeInteger(value) && value >= 0 && value <= maximumSafeInteger;
-    if (!isValidValue) {
-      const precision = allowsFractions
-        ? 'a non-negative number with up to 3 decimal places'
-        : 'a non-negative whole number';
-      throw new InventoryError(`${label} must be ${precision}.`);
+    if (!Number.isSafeInteger(value) || value < 0 || value > maximumSafeInteger) {
+      throw new InventoryError(`${label} must be a non-negative whole number.`);
     }
   }
 

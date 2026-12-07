@@ -66,16 +66,17 @@ From the production queue, staff can advance orders through `Processing`,
 saved together in a MongoDB transaction.
 The admin panel's Inventory tab reads `InventoryItem` records and lets staff
 add, edit, or remove items. Stock quantity and reorder level must be
-non-negative whole numbers except `Ink` and `Tarpaulin`, which support up to
-three decimal places. The MongoDB `InventoryItem` validator must allow BSON
-`decimal` values for those categories' stock and reorder fields while retaining
-whole-number validation for other categories. Each successful add or edit updates `LastUpdated`.
+non-negative whole numbers for every category, matching the integer-only
+MongoDB `InventoryItem` validator. Tarp usage rounds each order line's total
+area up to the next whole square foot. Each successful add or edit updates
+`LastUpdated`.
 The separate Ink tab reads and updates four CMYK stock items from the same
 `InventoryItem` collection; it does not create a separate collection. Add
 `Black Ink (mL)`, `Cyan Ink (mL)`, `Magenta Ink (mL)`, and `Yellow Ink (mL)`,
 each in category `Ink`. Starting production deducts paper sheets, T-shirt
-blanks, tarp square footage, and an estimated 0.075 mL of each ink color per
-printed sheet/item (0.3 mL total) in the same transaction as the status change.
+blanks, tarp square footage, and 1 mL of each ink color per printed sheet/item
+(4 mL total) in the same transaction as the status change. Tarp square-foot
+deductions are rounded up to whole units.
 Inventory uses these exact ink names, the paper names in the catalog, the
 `Blank T-Shirt - <type> - <size>` names, and
 `Tarpaulin Material (sq ft)` / `Tarpaulin`. Missing, duplicate, or insufficient

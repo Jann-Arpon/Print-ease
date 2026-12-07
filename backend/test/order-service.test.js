@@ -398,7 +398,7 @@ test('production status advances in order and updates the queue entry', async ()
     {
       Quantity: 2,
       Options: {
-        width: '2.5',
+        width: '2.25',
         height: '3'
       },
       ProductName: 'Custom tarpaulin'
@@ -528,14 +528,14 @@ test('production status advances in order and updates the queue entry', async ()
   assert.equal(state.order.CompletedBy, 'admin');
   assert.deepEqual(
     stockItems.map(item => item.QuantityInStock),
-    [6, 8, 5, 9.4, 9.4, 9.4, 9.4]
+    [6, 8, 6, 2, 2, 2, 2]
   );
   const updatesByName = new Map(stockUpdates.map(update => [update.itemName, update.amount]));
   assert.equal(updatesByName.get('Plain Paper - A4'), -4);
   assert.equal(updatesByName.get('Blank T-Shirt - Cotton - Medium'), -2);
-  assert.equal(updatesByName.get('Tarpaulin Material (sq ft)'), -15);
+  assert.equal(updatesByName.get('Tarpaulin Material (sq ft)'), -14);
   for (const color of ['Black', 'Cyan', 'Magenta', 'Yellow']) {
-    assert.ok(updatesByName.get(`${color} Ink (mL)`) instanceof Decimal128);
+    assert.equal(updatesByName.get(`${color} Ink (mL)`), -8);
   }
   await assert.rejects(
     advanceProductionOrder({
@@ -549,7 +549,7 @@ test('production status advances in order and updates the queue entry', async ()
   );
   assert.deepEqual(
     stockItems.map(item => item.QuantityInStock),
-    [6, 8, 5, 9.4, 9.4, 9.4, 9.4]
+    [6, 8, 6, 2, 2, 2, 2]
   );
 });
 
@@ -579,7 +579,7 @@ test('production cannot start when required stock is missing or insufficient', a
         ItemName: 'Plain Paper - A4',
         ItemCategory: 'Paper',
         QuantityInStock: 10
-      }, ...inkStockItems({ Cyan: 0.1 })],
+      }, ...inkStockItems({ Cyan: 1 })],
       expectedMessage: /Not enough mL for "Cyan Ink \(mL\)"/
     }
   ]) {

@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
-import { Decimal128, ObjectId } from 'mongodb';
+import { ObjectId } from 'mongodb';
 import { OrderError } from './order-errors.js';
 
 const inkColorStockNames = ['Black', 'Cyan', 'Magenta', 'Yellow'];
-const inkUsagePerColorPerPrintedUnitMl = 0.075;
-const stockPrecision = 1000;
+const inkUsagePerColorPerPrintedUnitMl = 1;
 const paperStockNames = {
   plain: 'Plain Paper',
   photo: 'Photopaper',
@@ -17,11 +16,11 @@ const shirtStockNames = {
 };
 const validShirtSizes = new Set(['Small', 'Medium', 'Large']);
 
-const roundedStockQuantity = value => (
-  Math.round((value + Number.EPSILON) * stockPrecision) / stockPrecision
-);
+const formatStockQuantity = value => String(value);
 
-const formatStockQuantity = value => String(roundedStockQuantity(value));
+const roundUpStockArea = value => (
+  Math.ceil(value - Number.EPSILON * Math.max(1, value))
+);
 
 const toStockNumber = (value, itemName) => {
   const number = typeof value === 'number' ? value : Number(value?.toString());
@@ -32,21 +31,22 @@ const toStockNumber = (value, itemName) => {
 };
 
 const addInventoryRequirement = (requirements, itemName, itemCategory, unit, quantity) => {
-  const normalizedQuantity = roundedStockQuantity(quantity);
-  if (!Number.isFinite(normalizedQuantity)
-    || normalizedQuantity <= 0
-    || normalizedQuantity > Number.MAX_SAFE_INTEGER) {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     throw new OrderError(`The required stock for "${itemName}" is invalid.`, 409);
   }
   const existing = requirements.get(itemName);
   if (existing && existing.itemCategory !== itemCategory) {
     throw new OrderError(`The inventory mapping for "${itemName}" is ambiguous.`, 409);
   }
+  const combinedQuantity = (existing?.quantity || 0) + quantity;
+  if (!Number.isSafeInteger(combinedQuantity)) {
+    throw new OrderError(`The required stock for "${itemName}" is invalid.`, 409);
+  }
   requirements.set(itemName, {
     itemName,
     itemCategory,
     unit,
-    quantity: roundedStockQuantity((existing?.quantity || 0) + normalizedQuantity)
+    quantity: combinedQuantity
   });
 };
 
@@ -118,7 +118,7 @@ const getInventoryRequirements = orderItems => {
         'Tarpaulin Material (sq ft)',
         'Tarpaulin',
         'sq ft',
-        width * height * quantity
+        roundUpStockArea(width * height * quantity)
       );
       addInkRequirements(requirements, quantity);
       continue;
@@ -178,20 +178,13 @@ const deductOrderInventory = async (database, orderId, session) => {
   }
 
   for (const { item, requirement } of deductions) {
-    const usesWholeUnits = Number.isInteger(requirement.quantity);
-    const amount = usesWholeUnits
-      ? requirement.quantity
-      : Decimal128.fromString(requirement.quantity.toFixed(3));
-    const decrement = usesWholeUnits
-      ? -requirement.quantity
-      : Decimal128.fromString((-requirement.quantity).toFixed(3));
     const result = await inventory.updateOne(
       {
         _id: item._id,
-        QuantityInStock: { $gte: amount }
+        QuantityInStock: { $gte: requirement.quantity }
       },
       {
-        $inc: { QuantityInStock: decrement },
+        $inc: { QuantityInStock: -requirement.quantity },
         $set: { LastUpdated: new Date() }
       },
       { session }

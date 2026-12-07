@@ -11,11 +11,6 @@ const inventorySaveButton = document.querySelector('[data-inventory-save]');
 const inventoryAddButton = document.querySelector('[data-inventory-add]');
 const inventoryCancelButton = document.querySelector('[data-inventory-cancel]');
 const inventoryCategories = document.querySelector('[data-inventory-categories]');
-const inventoryCategoryInput = inventoryForm.elements.namedItem('itemCategory');
-const inventoryStockInputs = [
-  inventoryForm.elements.namedItem('quantityInStock'),
-  inventoryForm.elements.namedItem('reorderLevel')
-];
 const inkStatus = document.querySelector('[data-ink-status]');
 const inkItemRow = document.querySelector('[data-ink-item]');
 const inkForm = document.querySelector('[data-ink-form]');
@@ -51,13 +46,6 @@ const setInventoryFormDisabled = disabled => {
   inventoryAddButton.disabled = disabled;
 };
 
-const updateInventoryStockSteps = () => {
-  const allowsFractions = ['ink', 'tarpaulin'].includes(inventoryCategoryInput.value.trim().toLowerCase());
-  inventoryStockInputs.forEach(input => {
-    input.step = allowsFractions ? '0.001' : '1';
-  });
-};
-
 const openInventoryForm = item => {
   editingInventoryId = item?.id || null;
   inventoryForm.reset();
@@ -67,7 +55,6 @@ const openInventoryForm = item => {
   inventoryForm.elements.namedItem('itemCategory').value = item?.itemCategory || '';
   inventoryForm.elements.namedItem('quantityInStock').value = item?.quantityInStock ?? '';
   inventoryForm.elements.namedItem('reorderLevel').value = item?.reorderLevel ?? '';
-  updateInventoryStockSteps();
   inventoryForm.hidden = false;
   inventoryForm.elements.namedItem('itemName').focus();
 };
@@ -554,7 +541,6 @@ adminSectionTabs.forEach(tab => {
 });
 
 inventoryAddButton.addEventListener('click', () => openInventoryForm());
-inventoryCategoryInput.addEventListener('input', updateInventoryStockSteps);
 inventoryCancelButton.addEventListener('click', () => {
   inventoryForm.reset();
   inventoryForm.hidden = true;
