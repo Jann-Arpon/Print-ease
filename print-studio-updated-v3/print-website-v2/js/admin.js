@@ -228,6 +228,15 @@ const loadInkInventory = async () => {
     const reorderCell = document.createElement('td');
     const updatedCell = document.createElement('td');
     const actions = document.createElement('td');
+    const itemLabel = document.createElement('th');
+    itemLabel.scope = 'row';
+    const swatch = document.createElement('span');
+    swatch.className = `admin-ink-swatch admin-ink-swatch--${color.toLowerCase()}`;
+    swatch.setAttribute('aria-hidden', 'true');
+    itemLabel.append(
+      swatch,
+      createTextElement('span', '', `${color} (${itemName})`)
+    );
 
     if (matches.length !== 1) {
       stockCell.textContent = matches.length
@@ -268,7 +277,7 @@ const loadInkInventory = async () => {
     }
 
     row.append(
-      createTextElement('th', '', `${color} (${itemName})`),
+      itemLabel,
       stockCell,
       reorderCell,
       updatedCell,

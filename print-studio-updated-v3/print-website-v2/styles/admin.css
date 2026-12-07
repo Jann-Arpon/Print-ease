@@ -178,6 +178,36 @@
   color: #9c1c1c;
 }
 
+.admin-ink-table tbody th {
+  min-width: 220px;
+}
+
+.admin-ink-table tbody th > span:first-child {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  border: 1px solid rgb(0 0 0 / 14%);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.admin-ink-swatch--black {
+  background: #111;
+}
+
+.admin-ink-swatch--cyan {
+  background: #00a9c7;
+}
+
+.admin-ink-swatch--magenta {
+  background: #c21868;
+}
+
+.admin-ink-swatch--yellow {
+  background: #ffd000;
+}
+
 .admin-order-card {
   padding: 18px;
   border: 1px solid #000;
