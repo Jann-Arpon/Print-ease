@@ -63,7 +63,13 @@ const createStoredItem = item => ({
   addedAt: new Date().toISOString()
 });
 
+const prepareFileForUpload = async file => {
+  const bytes = await file.blob.arrayBuffer();
+  return new Blob([bytes], { type: file.type || 'application/octet-stream' });
+};
+
 window.PrintEaseCart = Object.freeze({
+  prepareFileForUpload,
   addItem(item) {
     const storedItem = createStoredItem(item);
     return runCartTransaction('readwrite', store => store.add(storedItem)).then(() => storedItem);

@@ -481,6 +481,13 @@ const start = async () => {
       response.status(400).json({ error: message });
       return;
     }
+    if (error.message === 'Unexpected end of form') {
+      console.warn('Order upload ended before the multipart form was complete.');
+      response.status(400).json({
+        error: 'The upload was interrupted before it finished. Please try again on a stable connection.'
+      });
+      return;
+    }
     if (error instanceof SyntaxError && error.status === 400 && Object.hasOwn(error, 'body')) {
       response.status(400).json({ error: 'Request body must be valid JSON.' });
       return;

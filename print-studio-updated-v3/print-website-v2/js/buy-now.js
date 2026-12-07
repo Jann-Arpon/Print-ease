@@ -138,7 +138,8 @@ checkoutForm.addEventListener('submit', async event => {
         }
       }]
     }));
-    formData.append('files', buyNowItem.file.blob, buyNowItem.file.name);
+    const uploadBlob = await window.PrintEaseCart.prepareFileForUpload(buyNowItem.file);
+    formData.append('files', uploadBlob, buyNowItem.file.name);
 
     const response = await fetch('/api/orders', {
       method: 'POST',

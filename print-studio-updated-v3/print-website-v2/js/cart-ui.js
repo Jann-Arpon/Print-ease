@@ -248,9 +248,10 @@ if (checkoutForm) {
           }
         }))
       }));
-      items.forEach(item => {
-        formData.append('files', item.file.blob, item.file.name);
-      });
+      for (const item of items) {
+        const uploadBlob = await window.PrintEaseCart.prepareFileForUpload(item.file);
+        formData.append('files', uploadBlob, item.file.name);
+      }
 
       const response = await fetch('/api/orders', {
         method: 'POST',
