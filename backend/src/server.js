@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import express from 'express';
@@ -293,6 +295,34 @@ const start = async () => {
     }
     if (!isCloudinaryConfigured()) {
       response.status(503).json({ error: 'PDF downloads are temporarily unavailable.' });
+      return;
+    }
+    if (request.query.preview === '1') {
+      let cloudinaryResponse;
+      try {
+        cloudinaryResponse = await fetch(createAdminOrderFileDownloadUrl(file));
+      } catch (error) {
+        console.error('Could not retrieve an order PDF for preview.', error);
+        response.status(502).json({ error: 'PDF preview is temporarily unavailable.' });
+        return;
+      }
+      if (!cloudinaryResponse.ok || !cloudinaryResponse.body) {
+        console.error('Cloudinary could not provide an order PDF preview.', {
+          status: cloudinaryResponse.status
+        });
+        response.status(502).json({ error: 'PDF preview is temporarily unavailable.' });
+        return;
+      }
+      response.set({
+        'cache-control': 'private, no-store',
+        'content-disposition': 'inline',
+        'content-type': 'application/pdf',
+        'x-content-type-options': 'nosniff'
+      });
+      if (cloudinaryResponse.headers.has('content-length')) {
+        response.set('content-length', cloudinaryResponse.headers.get('content-length'));
+      }
+      await pipeline(Readable.fromWeb(cloudinaryResponse.body), response);
       return;
     }
     response.redirect(302, createAdminOrderFileDownloadUrl(file));

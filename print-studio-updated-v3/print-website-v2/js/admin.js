@@ -17,6 +17,11 @@ const inkForm = document.querySelector('[data-ink-form]');
 const inkFormHeading = document.querySelector('[data-ink-form-heading]');
 const inkSaveButton = document.querySelector('[data-ink-save]');
 const inkCancelButton = document.querySelector('[data-ink-cancel]');
+const filePreviewDialog = document.querySelector('[data-admin-file-preview]');
+const filePreviewTitle = document.querySelector('[data-admin-file-preview-title]');
+const filePreviewContent = document.querySelector('[data-admin-file-preview-content]');
+const filePreviewDownload = document.querySelector('[data-admin-file-preview-download]');
+const filePreviewCloseButton = document.querySelector('[data-admin-file-preview-close]');
 const inkColors = ['Black', 'Cyan', 'Magenta', 'Yellow'].map(color => ({
   color,
   itemName: `${color} Ink (mL)`
@@ -24,6 +29,36 @@ const inkColors = ['Black', 'Cyan', 'Magenta', 'Yellow'].map(color => ({
 let selectedInkInventoryItem = null;
 let activeOrderStatus = 'Pending';
 let editingInventoryId = null;
+
+const openFilePreview = file => {
+  filePreviewTitle.textContent = file.name;
+  filePreviewContent.replaceChildren();
+  filePreviewDownload.href = file.url;
+
+  if (file.type === 'application/pdf') {
+    const previewUrl = new URL(file.url, window.location.origin);
+    previewUrl.searchParams.set('preview', '1');
+    const frame = document.createElement('iframe');
+    frame.className = 'admin-file-preview-frame';
+    frame.title = `Preview of ${file.name}`;
+    frame.src = previewUrl.toString();
+    filePreviewContent.append(frame);
+  } else if (file.type?.startsWith('image/')) {
+    const image = document.createElement('img');
+    image.className = 'admin-file-preview-image';
+    image.src = file.url;
+    image.alt = `Preview of ${file.name}`;
+    filePreviewContent.append(image);
+  } else {
+    filePreviewContent.append(createTextElement(
+      'p',
+      'admin-file-preview-unavailable',
+      'Preview is not available for this file type. Use Download to open the file.'
+    ));
+  }
+
+  filePreviewDialog.showModal();
+};
 
 const formatMoney = amount => new Intl.NumberFormat('en-PH', {
   style: 'currency',
@@ -314,12 +349,18 @@ const renderOrder = order => {
       itemSection.append(summary);
     }
     if (item.file?.url) {
+      const fileActions = document.createElement('div');
+      fileActions.className = 'admin-file-actions';
       const fileLink = document.createElement('a');
       fileLink.href = item.file.url;
       fileLink.target = '_blank';
       fileLink.rel = 'noopener noreferrer';
       fileLink.textContent = `Open design file: ${item.file.name}`;
-      itemSection.append(fileLink);
+      const previewButton = createTextElement('button', 'admin-secondary-button', 'Preview');
+      previewButton.type = 'button';
+      previewButton.addEventListener('click', () => openFilePreview(item.file));
+      fileActions.append(fileLink, previewButton);
+      itemSection.append(fileActions);
     }
     card.append(itemSection);
   });
@@ -662,6 +703,17 @@ logoutButton.addEventListener('click', async () => {
     adminStatus.textContent = error.message || 'Could not log out.';
     logoutButton.disabled = false;
   }
+});
+
+filePreviewCloseButton.addEventListener('click', () => filePreviewDialog.close());
+filePreviewDialog.addEventListener('click', event => {
+  if (event.target === filePreviewDialog) {
+    filePreviewDialog.close();
+  }
+});
+filePreviewDialog.addEventListener('close', () => {
+  filePreviewContent.replaceChildren();
+  filePreviewDownload.removeAttribute('href');
 });
 
 initializeAdmin();

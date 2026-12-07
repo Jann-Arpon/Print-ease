@@ -245,10 +245,118 @@
   margin: 0 0 10px;
 }
 
+.admin-file-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
 .admin-order-item a {
   display: inline-block;
-  margin-top: 8px;
   overflow-wrap: anywhere;
+}
+
+.admin-file-preview {
+  width: min(900px, calc(100% - 32px));
+  max-width: none;
+  height: min(82vh, 860px);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  color: #f8fafc;
+  background: #111827;
+}
+
+.admin-file-preview::backdrop {
+  background: rgb(3 7 18 / 78%);
+  backdrop-filter: blur(3px);
+}
+
+.admin-file-preview-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+
+.admin-file-preview-header,
+.admin-file-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #1e293b;
+}
+
+.admin-file-preview-header {
+  border-bottom: 1px solid #334155;
+}
+
+.admin-file-preview-header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.admin-file-preview-close {
+  min-width: 40px;
+  min-height: 40px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.admin-file-preview-content {
+  display: grid;
+  min-height: 0;
+  overflow: auto;
+  place-items: center;
+  background: #0b0f18;
+}
+
+.admin-file-preview-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.admin-file-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.admin-file-preview-unavailable {
+  margin: 20px;
+  text-align: center;
+}
+
+.admin-file-preview-footer {
+  justify-content: flex-end;
+  border-top: 1px solid #334155;
+}
+
+.admin-file-preview-download {
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid #64748b;
+  border-radius: 6px;
+  color: #f8fafc;
+  text-decoration: none;
+}
+
+.admin-file-preview-download:hover {
+  background: #334155;
 }
 
 .admin-order-actions {

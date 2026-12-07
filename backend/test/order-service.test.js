@@ -830,6 +830,7 @@ test('admin order lists route PDF files through the protected download endpoint'
     orders[0].items[0].file.url,
     `/api/admin/orders/${orderId.toHexString()}/files/${orderItemId.toHexString()}`
   );
+  assert.equal(orders[0].items[0].file.type, 'application/pdf');
   assert.equal(orders[0].items[0].file.url.includes('cloudinary.com'), false);
 });
 

@@ -303,6 +303,7 @@ export const listAdminOrders = async (database, status) => {
       file: file
         ? {
           name: file.FileName,
+          type: file.FileType,
           url: file.FileType === 'application/pdf'
             ? `/api/admin/orders/${key}/files/${item._id.toHexString()}`
             : file.StorageReference
