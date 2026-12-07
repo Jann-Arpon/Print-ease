@@ -292,6 +292,7 @@ export const listAdminOrders = async (database, status) => {
 
   items.forEach(item => {
     const key = item.OrderID.toHexString();
+    const file = filesByItemId.get(item._id.toHexString());
     const list = itemsByOrderId.get(key) || [];
     list.push({
       productName: item.ProductName || item.ItemType,
@@ -299,10 +300,12 @@ export const listAdminOrders = async (database, status) => {
       subtotal: item.Subtotal.toString(),
       options: item.Options || {},
       summary: item.Summary || [],
-      file: filesByItemId.has(item._id.toHexString())
+      file: file
         ? {
-          name: filesByItemId.get(item._id.toHexString()).FileName,
-          url: filesByItemId.get(item._id.toHexString()).StorageReference
+          name: file.FileName,
+          url: file.FileType === 'application/pdf'
+            ? `/api/admin/orders/${key}/files/${item._id.toHexString()}`
+            : file.StorageReference
         }
         : null
     });
@@ -533,7 +536,8 @@ export const deleteOrder = async ({ client, database, orderId }) => {
         : [];
       assets = files.filter(file => file.CloudinaryPublicId).map(file => ({
         publicId: file.CloudinaryPublicId,
-        resourceType: file.FileType === 'application/pdf' ? 'raw' : 'image'
+        resourceType: file.FileType === 'application/pdf' ? 'raw' : 'image',
+        deliveryType: file.CloudinaryDeliveryType || 'upload'
       }));
 
       if (itemIds.length) {

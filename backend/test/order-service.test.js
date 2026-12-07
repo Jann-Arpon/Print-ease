@@ -776,6 +776,63 @@ test('production queue includes queued, processing, and ready-for-pickup orders'
   });
 });
 
+test('admin order lists route PDF files through the protected download endpoint', async () => {
+  const orderId = new ObjectId();
+  const userId = new ObjectId();
+  const orderItemId = new ObjectId();
+  const collections = {
+    Orders: [{
+      _id: orderId,
+      UserID: userId,
+      OrderNumber: 'PE-01',
+      OrderStatus: 'Pending',
+      OrderDate: new Date('2026-12-07T08:00:00.000Z'),
+      TotalAmount: Decimal128.fromString('200.00')
+    }],
+    User: [],
+    OrderItem: [{
+      _id: orderItemId,
+      OrderID: orderId,
+      ItemType: 'Merchandise',
+      Quantity: 1,
+      Subtotal: Decimal128.fromString('200.00'),
+      ProductName: 'Mug printing',
+      Options: {},
+      Summary: []
+    }],
+    Payment: [],
+    Queue: [],
+    OrderFile: [{
+      OrderItemID: orderItemId,
+      FileName: 'design.pdf',
+      FileType: 'application/pdf',
+      StorageReference: 'https://res.cloudinary.com/example/raw/upload/item-1.pdf'
+    }]
+  };
+  const database = {
+    collection(name) {
+      return {
+        find() {
+          const cursor = {
+            sort() { return cursor; },
+            limit() { return cursor; },
+            async toArray() { return collections[name]; }
+          };
+          return cursor;
+        }
+      };
+    }
+  };
+
+  const orders = await listAdminOrders(database, 'Pending');
+
+  assert.equal(
+    orders[0].items[0].file.url,
+    `/api/admin/orders/${orderId.toHexString()}/files/${orderItemId.toHexString()}`
+  );
+  assert.equal(orders[0].items[0].file.url.includes('cloudinary.com'), false);
+});
+
 test('rejecting an order marks it rejected without deleting its record', async () => {
   const orderId = new ObjectId();
   const state = { order: { _id: orderId, OrderStatus: 'Pending' } };
@@ -838,7 +895,8 @@ test('deleting an order removes its related records and guest customer', async (
     files: [{
       OrderItemID: itemId,
       CloudinaryPublicId: 'printease/orders/order/item-1',
-      FileType: 'application/pdf'
+      FileType: 'application/pdf',
+      CloudinaryDeliveryType: 'authenticated'
     }],
     payments: [{ OrderID: orderId }],
     queue: [{ OrderID: orderId }],
@@ -923,7 +981,8 @@ test('deleting an order removes its related records and guest customer', async (
 
   assert.deepEqual(result.assets, [{
     publicId: 'printease/orders/order/item-1',
-    resourceType: 'raw'
+    resourceType: 'raw',
+    deliveryType: 'authenticated'
   }]);
   assert.equal(state.order, null);
   assert.equal(state.items.length, 0);

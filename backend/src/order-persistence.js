@@ -95,6 +95,7 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
           FileSize: file.size,
           StorageReference: asset.secureUrl,
           CloudinaryPublicId: asset.publicId,
+          CloudinaryDeliveryType: asset.deliveryType,
           UploadedAt: new Date()
         }, { session });
       }

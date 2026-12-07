@@ -22,6 +22,7 @@ export const uploadOrderFile = (file, uploadReference, index) => new Promise((re
     folder: 'printease/orders',
     public_id: `${uploadReference}/item-${index + 1}${fileExtension}`,
     resource_type: resourceType,
+    type: resourceType === 'raw' ? 'authenticated' : 'upload',
     overwrite: false
   }, (error, result) => {
     if (error) {
@@ -39,11 +40,31 @@ export const uploadOrderFile = (file, uploadReference, index) => new Promise((re
     resolve({
       publicId: result.public_id,
       secureUrl: result.secure_url,
-      resourceType: result.resource_type
+      resourceType: result.resource_type,
+      deliveryType: result.type
     });
   });
   stream.end(file.buffer);
 });
+
+export const createAdminOrderFileDownloadUrl = file => {
+  const deliveryType = file.CloudinaryDeliveryType || 'upload';
+  if (typeof file.CloudinaryPublicId !== 'string'
+    || !file.CloudinaryPublicId
+    || !['upload', 'private', 'authenticated'].includes(deliveryType)) {
+    throw new Error('The Cloudinary order-file reference is invalid.');
+  }
+  return cloudinary.utils.private_download_url(
+    file.CloudinaryPublicId,
+    'pdf',
+    {
+      resource_type: 'raw',
+      type: deliveryType,
+      expires_at: Math.floor(Date.now() / 1000) + 300,
+      attachment: true
+    }
+  );
+};
 
 export const cleanupCloudinaryUploads = async assets => {
   const results = await Promise.allSettled(assets.map(async asset => {
@@ -52,7 +73,10 @@ export const cleanupCloudinaryUploads = async assets => {
     }
     const result = await cloudinary.uploader.destroy(
       asset.publicId,
-      { resource_type: asset.resourceType }
+      {
+        resource_type: asset.resourceType,
+        type: asset.deliveryType || 'upload'
+      }
     );
     if (!['ok', 'not found'].includes(result?.result)) {
       throw new Error(`Cloudinary returned ${result?.result || 'an unknown result'}.`);

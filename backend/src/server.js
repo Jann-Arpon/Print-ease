@@ -22,6 +22,7 @@ import {
 } from './order-service.js';
 import {
   cleanupCloudinaryUploads,
+  createAdminOrderFileDownloadUrl,
   isCloudinaryConfigured,
   uploadOrderFile
 } from './cloudinary-service.js';
@@ -265,6 +266,36 @@ const start = async () => {
       return;
     }
     response.json({ orders: await listAdminOrders(database, status) });
+  });
+
+  app.get('/api/admin/orders/:orderId/files/:itemId', requireAdmin, async (request, response) => {
+    if (!ObjectId.isValid(request.params.orderId) || !ObjectId.isValid(request.params.itemId)) {
+      response.status(400).json({ error: 'Invalid order or item ID.' });
+      return;
+    }
+    const orderId = new ObjectId(request.params.orderId);
+    const orderItemId = new ObjectId(request.params.itemId);
+    const orderItem = await database.collection('OrderItem').findOne(
+      { _id: orderItemId, OrderID: orderId },
+      { projection: { _id: 1 } }
+    );
+    if (!orderItem) {
+      response.status(404).json({ error: 'Order design file not found.' });
+      return;
+    }
+    const file = await database.collection('OrderFile').findOne(
+      { OrderItemID: orderItemId },
+      { projection: { FileType: 1, CloudinaryPublicId: 1, CloudinaryDeliveryType: 1 } }
+    );
+    if (!file || file.FileType !== 'application/pdf' || !file.CloudinaryPublicId) {
+      response.status(404).json({ error: 'Order PDF not found.' });
+      return;
+    }
+    if (!isCloudinaryConfigured()) {
+      response.status(503).json({ error: 'PDF downloads are temporarily unavailable.' });
+      return;
+    }
+    response.redirect(302, createAdminOrderFileDownloadUrl(file));
   });
 
   app.post('/api/admin/orders/:orderId/accept', requireAdmin, async (request, response) => {

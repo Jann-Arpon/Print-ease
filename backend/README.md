@@ -84,6 +84,9 @@ Inventory uses these exact ink names, the paper names in the catalog, the
 `Tarpaulin Material (sq ft)` / `Tarpaulin`. Missing, duplicate, or insufficient
 stock blocks production and reports the affected item. Enter each color's
 actual amount in millilitres before starting production.
+PDF designs are stored as authenticated Cloudinary assets. The admin order
+panel opens them through a session-protected route that issues a short-lived
+signed download URL; do not change these customer files to public delivery.
 Rejecting a pending order uses the existing `Cancelled` database status with
 rejection metadata, and appears as `Rejected` in the admin panel. This avoids
 requiring extra MongoDB validator privileges. Permanently deleting an order removes its database records,
