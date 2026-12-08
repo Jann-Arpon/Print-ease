@@ -18,6 +18,68 @@ const validShirtSizes = new Set(['Small', 'Medium', 'Large']);
 
 const formatStockQuantity = value => String(value);
 
+const summarizeOrderItem = item => {
+  const quantity = item.Quantity;
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    return 'Print order';
+  }
+
+  if (item.ProductName === 'Paper printing') {
+    const pageCount = Number(item.Options?.pdfPageCount);
+    const copies = Number(item.Options?.copies);
+    if (Number.isSafeInteger(pageCount) && pageCount > 0) {
+      const copyCount = Number.isSafeInteger(copies) && copies > 1
+        ? ` · ${copies} copies`
+        : '';
+      return `${pageCount}-page document${copyCount}`;
+    }
+    return `${quantity} printed pages`;
+  }
+  if (item.ProductName === 'Mug printing') {
+    return `${quantity} ${quantity === 1 ? 'mug' : 'mugs'}`;
+  }
+  if (item.ProductName === 'T-shirt printing') {
+    return `${quantity} ${quantity === 1 ? 'T-shirt' : 'T-shirts'}`;
+  }
+  if (item.ProductName === 'Custom tarpaulin') {
+    return `${quantity} ${quantity === 1 ? 'tarpaulin' : 'tarpaulins'}`;
+  }
+  return 'Print order';
+};
+
+const summarizeOrderItems = items => {
+  if (!items.length) {
+    return 'Print order';
+  }
+  const descriptions = items.slice(0, 2).map(summarizeOrderItem);
+  if (items.length > descriptions.length) {
+    descriptions.push(`+${items.length - descriptions.length} more`);
+  }
+  return descriptions.join(' · ');
+};
+
+const findOrdersForTrackingTokens = async (database, tokens) => {
+  if (
+    !Array.isArray(tokens)
+    || tokens.length > 1000
+    || !tokens.every(token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token))
+  ) {
+    throw new OrderError('Saved order tracking details are invalid.', 400);
+  }
+  if (!tokens.length) {
+    return { hashesByToken: new Map(), orders: [] };
+  }
+
+  const hashesByToken = new Map(
+    tokens.map(token => [token, createHash('sha256').update(token).digest('hex')])
+  );
+  const orders = await database.collection('Orders').find(
+    { TrackingTokenHash: { $in: [...hashesByToken.values()] } },
+    { projection: { _id: 1, TrackingTokenHash: 1 } }
+  ).toArray();
+  return { hashesByToken, orders };
+};
+
 const roundUpStockArea = value => (
   Math.ceil(value - Number.EPSILON * Math.max(1, value))
 );
@@ -220,6 +282,7 @@ export const getOrderTrackingStatus = async (database, token) => {
     { TrackingTokenHash: trackingTokenHash },
     {
       projection: {
+        _id: 1,
         OrderNumber: 1,
         OrderStatus: 1,
         OrderDate: 1,
@@ -245,8 +308,14 @@ export const getOrderTrackingStatus = async (database, token) => {
     throw new OrderError('Order tracking data is invalid.', 500);
   }
 
+  const items = await database.collection('OrderItem').find(
+    { OrderID: order._id },
+    { projection: { ProductName: 1, Quantity: 1, Options: 1 } }
+  ).toArray();
+
   return {
     orderNumber: order.OrderNumber,
+    description: summarizeOrderItems(items),
     status: order.RejectedAt || order.OrderStatus === 'Cancelled'
       ? 'Rejected'
       : order.OrderStatus,
@@ -255,26 +324,42 @@ export const getOrderTrackingStatus = async (database, token) => {
 };
 
 export const getAvailableOrderTrackingTokens = async (database, tokens) => {
-  if (
-    !Array.isArray(tokens)
-    || tokens.length > 1000
-    || !tokens.every(token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token))
-  ) {
-    throw new OrderError('Saved order tracking details are invalid.', 400);
-  }
-  if (!tokens.length) {
-    return [];
-  }
-
-  const hashesByToken = new Map(
-    tokens.map(token => [token, createHash('sha256').update(token).digest('hex')])
-  );
-  const orders = await database.collection('Orders').find(
-    { TrackingTokenHash: { $in: [...hashesByToken.values()] } },
-    { projection: { TrackingTokenHash: 1 } }
-  ).toArray();
+  const { hashesByToken, orders } = await findOrdersForTrackingTokens(database, tokens);
   const availableHashes = new Set(orders.map(order => order.TrackingTokenHash));
   return tokens.filter(token => availableHashes.has(hashesByToken.get(token)));
+};
+
+export const getOrderTrackingSummaries = async (database, tokens) => {
+  const { hashesByToken, orders } = await findOrdersForTrackingTokens(database, tokens);
+  const orderIds = orders.map(order => order._id);
+  const items = orderIds.length
+    ? await database.collection('OrderItem').find(
+      { OrderID: { $in: orderIds } },
+      { projection: { OrderID: 1, ProductName: 1, Quantity: 1, Options: 1 } }
+    ).toArray()
+    : [];
+  const itemsByOrderId = new Map();
+  items.forEach(item => {
+    const key = item.OrderID.toHexString();
+    const orderItems = itemsByOrderId.get(key) || [];
+    orderItems.push(item);
+    itemsByOrderId.set(key, orderItems);
+  });
+  const ordersByHash = new Map(orders.map(order => [
+    order.TrackingTokenHash,
+    order
+  ]));
+
+  return tokens.flatMap(token => {
+    const order = ordersByHash.get(hashesByToken.get(token));
+    if (!order) {
+      return [];
+    }
+    return [{
+      trackingToken: token,
+      description: summarizeOrderItems(itemsByOrderId.get(order._id.toHexString()) || [])
+    }];
+  });
 };
 
 export const listAdminOrders = async (database, status) => {

@@ -16,7 +16,7 @@ import {
   advanceProductionOrder,
   createPendingOrder,
   deleteOrder,
-  getAvailableOrderTrackingTokens,
+  getOrderTrackingSummaries,
   getOrderTrackingStatus,
   listAdminOrders,
   OrderError,
@@ -410,8 +410,11 @@ const start = async () => {
 
   app.post('/api/order-tracking/check', trackingLimiter, async (request, response) => {
     response.set('Cache-Control', 'no-store');
-    const availableTokens = await getAvailableOrderTrackingTokens(database, request.body?.tokens);
-    response.json({ availableTokens });
+    const orderSummaries = await getOrderTrackingSummaries(database, request.body?.tokens);
+    response.json({
+      availableTokens: orderSummaries.map(order => order.trackingToken),
+      orderSummaries
+    });
   });
 
   app.post('/api/orders', orderLimiter, (request, response, next) => {

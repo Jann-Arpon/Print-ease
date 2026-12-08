@@ -56,6 +56,16 @@
   font-size: 18px;
 }
 
+.saved-order-details {
+  min-width: 0;
+}
+
+.saved-order-description {
+  margin: 4px 0 0;
+  color: #555;
+  font-size: 13px;
+}
+
 .saved-order-actions {
   display: flex;
   flex-wrap: wrap;

@@ -9,6 +9,7 @@ import {
   createPendingOrder,
   deleteOrder,
   getAvailableOrderTrackingTokens,
+  getOrderTrackingSummaries,
   getOrderTrackingStatus,
   listAdminOrders,
   prepareOrderDraft,
@@ -311,17 +312,32 @@ test('new orders receive sequential PE order numbers inside their transaction', 
   );
 });
 
-test('tracking tokens return only order status details and reject invalid tokens', async () => {
+test('tracking tokens return order status and a short item summary', async () => {
   const token = 'ab'.repeat(32);
   const lastUpdated = new Date('2026-12-07T04:00:00.000Z');
+  const orderId = new ObjectId();
   let query;
+  let itemQuery;
   const database = {
     collection(name) {
+      if (name === 'OrderItem') {
+        return {
+          find(filter, options) {
+            itemQuery = { filter, options };
+            return {
+              async toArray() {
+                return [{ ProductName: 'Mug printing', Quantity: 10 }];
+              }
+            };
+          }
+        };
+      }
       assert.equal(name, 'Orders');
       return {
-        async findOne(filter) {
-          query = filter;
+        async findOne(filter, options) {
+          query = { filter, options };
           return {
+            _id: orderId,
             OrderNumber: 'PE-12',
             OrderStatus: 'Cancelled',
             OrderDate: new Date('2026-12-06T04:00:00.000Z'),
@@ -336,11 +352,29 @@ test('tracking tokens return only order status details and reject invalid tokens
 
   assert.deepEqual(await getOrderTrackingStatus(database, token), {
     orderNumber: 'PE-12',
+    description: '10 mugs',
     status: 'Rejected',
     lastUpdated: lastUpdated.toISOString()
   });
   assert.deepEqual(query, {
-    TrackingTokenHash: createHash('sha256').update(token).digest('hex')
+    filter: { TrackingTokenHash: createHash('sha256').update(token).digest('hex') },
+    options: {
+      projection: {
+        _id: 1,
+        OrderNumber: 1,
+        OrderStatus: 1,
+        OrderDate: 1,
+        AcceptedAt: 1,
+        ProcessingAt: 1,
+        ReadyForPickupAt: 1,
+        CompletedAt: 1,
+        RejectedAt: 1
+      }
+    }
+  });
+  assert.deepEqual(itemQuery, {
+    filter: { OrderID: orderId },
+    options: { projection: { ProductName: 1, Quantity: 1, Options: 1 } }
   });
   assert.equal(await getOrderTrackingStatus(database, 'invalid-token'), null);
 });
@@ -379,8 +413,61 @@ test('saved tracking links can be checked together and only existing links are r
         ]
       }
     },
-    options: { projection: { TrackingTokenHash: 1 } }
+    options: { projection: { _id: 1, TrackingTokenHash: 1 } }
   });
+});
+
+test('saved order summaries describe a few items without exposing order details', async () => {
+  const token = 'ab'.repeat(32);
+  const orderId = new ObjectId();
+  const orderHash = createHash('sha256').update(token).digest('hex');
+  const database = {
+    collection(name) {
+      if (name === 'Orders') {
+        return {
+          find() {
+            return {
+              async toArray() {
+                return [{ _id: orderId, TrackingTokenHash: orderHash }];
+              }
+            };
+          }
+        };
+      }
+      assert.equal(name, 'OrderItem');
+      return {
+        find(filter, options) {
+          assert.deepEqual(filter, { OrderID: { $in: [orderId] } });
+          assert.deepEqual(options, {
+            projection: { OrderID: 1, ProductName: 1, Quantity: 1, Options: 1 }
+          });
+          return {
+            async toArray() {
+              return [
+                {
+                  OrderID: orderId,
+                  ProductName: 'Paper printing',
+                  Quantity: 8,
+                  Options: { pdfPageCount: 8, copies: '1' }
+                },
+                {
+                  OrderID: orderId,
+                  ProductName: 'Mug printing',
+                  Quantity: 2,
+                  Options: { quantity: '2' }
+                }
+              ];
+            }
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(await getOrderTrackingSummaries(database, [token]), [{
+    trackingToken: token,
+    description: '8-page document · 2 mugs'
+  }]);
 });
 
 test('accepting a pending order adds it to the queue exactly once', async () => {

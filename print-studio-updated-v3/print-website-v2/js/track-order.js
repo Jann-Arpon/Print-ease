@@ -1,6 +1,7 @@
 const trackingMessage = document.querySelector('[data-tracking-message]');
 const trackingDetails = document.querySelector('[data-tracking-details]');
 const orderNumber = document.querySelector('[data-tracking-number]');
+const orderDescription = document.querySelector('[data-tracking-description]');
 const orderStatus = document.querySelector('[data-tracking-status]');
 const lastUpdated = document.querySelector('[data-tracking-updated]');
 const refreshButton = document.querySelector('[data-tracking-refresh]');
@@ -38,6 +39,7 @@ const refreshOrderStatus = async (quiet = false) => {
 
     const order = result.order;
     orderNumber.textContent = order.orderNumber;
+    orderDescription.textContent = order.description;
     orderStatus.textContent = order.status;
     const updatedAt = new Date(order.lastUpdated);
     lastUpdated.textContent = Number.isNaN(updatedAt.getTime())

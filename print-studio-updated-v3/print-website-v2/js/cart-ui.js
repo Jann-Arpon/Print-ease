@@ -10,6 +10,7 @@ const checkoutButton = document.querySelector('[data-checkout-submit]');
 let checkoutAvailable = false;
 let orderSubmitted = false;
 let savedOrdersCheckInProgress = false;
+let savedOrderDescriptions = new Map();
 
 const renderSavedOrders = () => {
   if (!savedOrdersList) {
@@ -29,8 +30,16 @@ const renderSavedOrders = () => {
       const card = document.createElement('article');
       card.className = 'saved-order-card';
 
+      const details = document.createElement('div');
+      details.className = 'saved-order-details';
       const heading = document.createElement('h3');
       heading.textContent = order.orderNumber;
+      const description = document.createElement('p');
+      description.className = 'saved-order-description';
+      description.textContent = savedOrderDescriptions.get(order.trackingToken) || '';
+      description.hidden = !description.textContent;
+      details.append(heading, description);
+
       const actions = document.createElement('div');
       actions.className = 'saved-order-actions';
 
@@ -40,7 +49,7 @@ const renderSavedOrders = () => {
       trackingLink.textContent = 'Check status';
 
       actions.append(trackingLink);
-      card.append(heading, actions);
+      card.append(details, actions);
       savedOrdersList.append(card);
     });
   } catch (error) {
@@ -76,6 +85,26 @@ const reconcileSavedOrders = async () => {
     }
 
     const availableTokens = new Set(result.availableTokens);
+    if (!Array.isArray(result.orderSummaries)) {
+      throw new Error('The saved order summary check returned an invalid response.');
+    }
+    const descriptions = new Map();
+    result.orderSummaries.forEach(order => {
+      if (
+        !order
+        || !availableTokens.has(order.trackingToken)
+        || typeof order.description !== 'string'
+        || !order.description.trim()
+      ) {
+        throw new Error('The saved order summary check returned an invalid response.');
+      }
+      descriptions.set(order.trackingToken, order.description);
+    });
+    if (descriptions.size !== availableTokens.size) {
+      throw new Error('The saved order summary check returned an incomplete response.');
+    }
+    savedOrderDescriptions = descriptions;
+
     orders
       .filter(order => !availableTokens.has(order.trackingToken))
       .forEach(order => window.PrintEaseOrderTracking.removeOrder(order.orderNumber));
@@ -325,6 +354,7 @@ if (checkoutForm) {
       trackingLink.textContent = `Track order ${result.orderNumber}`;
       cartStatus.append(document.createElement('br'), trackingLink);
       renderSavedOrders();
+      reconcileSavedOrders();
       checkoutStatus.textContent = '';
     } catch (error) {
       console.error('Could not submit the order.', error);
