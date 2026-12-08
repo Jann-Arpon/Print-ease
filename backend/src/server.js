@@ -14,6 +14,7 @@ import { verifyAdminPassword } from './admin-auth.js';
 import {
   acceptPendingOrder,
   advanceProductionOrder,
+  cancelOrderWithTrackingToken,
   createPendingOrder,
   deleteOrder,
   getOrderTrackingSummaries,
@@ -264,8 +265,8 @@ const start = async () => {
 
   app.get('/api/admin/orders', requireAdmin, async (request, response) => {
     const status = request.query.status;
-    if (!['Pending', 'Queued', 'Completed', 'Rejected'].includes(status)) {
-      response.status(400).json({ error: 'Choose Pending, Queued, Completed, or Rejected orders.' });
+    if (!['Pending', 'Queued', 'Completed', 'Rejected', 'Cancelled'].includes(status)) {
+      response.status(400).json({ error: 'Choose Pending, Queued, Completed, Rejected, or Cancelled orders.' });
       return;
     }
     response.json({ orders: await listAdminOrders(database, status) });
@@ -406,6 +407,20 @@ const start = async () => {
       return;
     }
     response.json({ order });
+  });
+
+  app.post('/api/order-tracking/cancel', trackingLimiter, async (request, response) => {
+    response.set('Cache-Control', 'no-store');
+    const result = await cancelOrderWithTrackingToken({
+      client: mongoClient,
+      database,
+      token: request.body?.token
+    });
+    if (!result) {
+      response.status(404).json({ error: 'This tracking link is invalid or unavailable.' });
+      return;
+    }
+    response.json(result);
   });
 
   app.post('/api/order-tracking/check', trackingLimiter, async (request, response) => {

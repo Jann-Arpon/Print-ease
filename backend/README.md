@@ -60,6 +60,10 @@ while open. The browser saves new tracking links in the cart's My orders section
 on that device and site only; clearing site data or switching browsers loses
 those saved links. Keep them private; the backend stores only a hash of each
 random token.
+Customers can cancel orders from their private tracking link while the order is
+Pending or Queued. Cancelling a queued order also removes it from the production
+queue. Cancellation is no longer available once production starts; customer
+cancellations remain visible in the admin panel's Customer cancelled tab.
 Older orders created before tracking was added do not have tracking links.
 From the production queue, staff can advance orders through `Processing`,
 `Ready for Pickup`, and `Completed`. The order and queue status updates are

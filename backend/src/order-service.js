@@ -4,6 +4,7 @@ export { createPendingOrder } from './order-persistence.js';
 export {
   acceptPendingOrder,
   advanceProductionOrder,
+  cancelOrderWithTrackingToken,
   deleteOrder,
   getAvailableOrderTrackingTokens,
   getOrderTrackingSummaries,

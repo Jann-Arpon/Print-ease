@@ -290,7 +290,8 @@ export const getOrderTrackingStatus = async (database, token) => {
         ProcessingAt: 1,
         ReadyForPickupAt: 1,
         CompletedAt: 1,
-        RejectedAt: 1
+        RejectedAt: 1,
+        CustomerCancelledAt: 1
       }
     }
   );
@@ -298,7 +299,8 @@ export const getOrderTrackingStatus = async (database, token) => {
     return null;
   }
 
-  const lastUpdated = order.RejectedAt
+  const lastUpdated = order.CustomerCancelledAt
+    || order.RejectedAt
     || order.CompletedAt
     || order.ReadyForPickupAt
     || order.ProcessingAt
@@ -316,11 +318,77 @@ export const getOrderTrackingStatus = async (database, token) => {
   return {
     orderNumber: order.OrderNumber,
     description: summarizeOrderItems(items),
-    status: order.RejectedAt || order.OrderStatus === 'Cancelled'
-      ? 'Rejected'
-      : order.OrderStatus,
+    status: order.CustomerCancelledAt
+      ? 'Cancelled'
+      : order.RejectedAt || order.OrderStatus === 'Cancelled'
+        ? 'Rejected'
+        : order.OrderStatus,
     lastUpdated: lastUpdated.toISOString()
   };
+};
+
+export const cancelOrderWithTrackingToken = async ({ client, database, token }) => {
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) {
+    return null;
+  }
+
+  const trackingTokenHash = createHash('sha256').update(token).digest('hex');
+  const session = client.startSession();
+  let cancelledAt;
+  try {
+    await session.withTransaction(async () => {
+      const orderFilter = {
+        TrackingTokenHash: trackingTokenHash,
+        OrderStatus: { $in: ['Pending', 'Queued'] }
+      };
+      const order = await database.collection('Orders').findOne(orderFilter, { session });
+      if (!order) {
+        const exists = await database.collection('Orders').findOne(
+          { TrackingTokenHash: trackingTokenHash },
+          { session }
+        );
+        if (!exists) {
+          return;
+        }
+        throw new OrderError(
+          'This order can no longer be cancelled because production has started or it is already closed.',
+          409
+        );
+      }
+
+      const wasQueued = order.OrderStatus === 'Queued';
+      cancelledAt = new Date();
+      const update = await database.collection('Orders').updateOne(
+        orderFilter,
+        {
+          $set: {
+            OrderStatus: 'Cancelled',
+            CustomerCancelledAt: cancelledAt
+          }
+        },
+        { session }
+      );
+      if (update.modifiedCount !== 1) {
+        throw new OrderError('This order has already changed. Refresh its status and try again.', 409);
+      }
+
+      if (wasQueued) {
+        const queueRemoval = await database.collection('Queue').deleteOne(
+          { OrderID: order._id },
+          { session }
+        );
+        if (queueRemoval.deletedCount !== 1) {
+          throw new OrderError('The production queue entry is missing. Please contact the print shop.', 409);
+        }
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return cancelledAt
+    ? { status: 'Cancelled', lastUpdated: cancelledAt.toISOString() }
+    : null;
 };
 
 export const getAvailableOrderTrackingTokens = async (database, tokens) => {
@@ -363,11 +431,16 @@ export const getOrderTrackingSummaries = async (database, tokens) => {
 };
 
 export const listAdminOrders = async (database, status) => {
-  const orderFilter = status === 'Rejected'
-    ? { OrderStatus: 'Cancelled', RejectedAt: { $exists: true } }
-    : status === 'Queued'
-      ? { OrderStatus: { $in: ['Queued', 'Processing', 'Ready for Pickup'] } }
-      : { OrderStatus: status };
+  let orderFilter;
+  if (status === 'Cancelled') {
+    orderFilter = { OrderStatus: 'Cancelled', CustomerCancelledAt: { $exists: true } };
+  } else if (status === 'Rejected') {
+    orderFilter = { OrderStatus: 'Cancelled', RejectedAt: { $exists: true } };
+  } else if (status === 'Queued') {
+    orderFilter = { OrderStatus: { $in: ['Queued', 'Processing', 'Ready for Pickup'] } };
+  } else {
+    orderFilter = { OrderStatus: status };
+  }
   const orders = await database.collection('Orders')
     .find(orderFilter)
     .sort({ OrderDate: 1 })
@@ -429,7 +502,11 @@ export const listAdminOrders = async (database, status) => {
     return {
       id: orderKey,
       orderNumber: order.OrderNumber,
-      status: order.RejectedAt ? 'Rejected' : order.OrderStatus,
+      status: order.CustomerCancelledAt
+        ? 'Cancelled'
+        : order.RejectedAt
+          ? 'Rejected'
+          : order.OrderStatus,
       date: order.OrderDate.toISOString(),
       customerName: order.CustomerName || customer?.FullName || 'Guest customer',
       customerPhone: order.CustomerPhone || customer?.PhoneNumber || 'Not provided',

@@ -510,7 +510,8 @@ const loadOrders = async status => {
     Pending: 'pending review',
     Queued: 'the production queue',
     Completed: 'completed',
-    Rejected: 'rejected'
+    Rejected: 'rejected',
+    Cancelled: 'customer cancellations'
   }[status];
   adminStatus.textContent = `Loading orders in ${statusLabel}...`;
 
@@ -530,7 +531,8 @@ const loadOrders = async status => {
         Pending: 'There are no orders waiting for review.',
         Queued: 'The production queue is empty.',
         Completed: 'There are no completed orders.',
-        Rejected: 'There are no rejected orders.'
+        Rejected: 'There are no rejected orders.',
+        Cancelled: 'There are no customer-cancelled orders.'
       }[status];
       return;
     }

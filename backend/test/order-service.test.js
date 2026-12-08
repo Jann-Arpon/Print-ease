@@ -5,6 +5,7 @@ import { Decimal128, ObjectId } from 'mongodb';
 import {
   advanceProductionOrder,
   acceptPendingOrder,
+  cancelOrderWithTrackingToken,
   calculateTarpaulinUnitPriceCents,
   createPendingOrder,
   deleteOrder,
@@ -368,7 +369,8 @@ test('tracking tokens return order status and a short item summary', async () =>
         ProcessingAt: 1,
         ReadyForPickupAt: 1,
         CompletedAt: 1,
-        RejectedAt: 1
+        RejectedAt: 1,
+        CustomerCancelledAt: 1
       }
     }
   });
@@ -377,6 +379,144 @@ test('tracking tokens return order status and a short item summary', async () =>
     options: { projection: { ProductName: 1, Quantity: 1, Options: 1 } }
   });
   assert.equal(await getOrderTrackingStatus(database, 'invalid-token'), null);
+});
+
+test('customers can cancel pending or queued orders but not orders in production', async () => {
+  const token = 'ab'.repeat(32);
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const client = {
+    startSession() {
+      return {
+        async withTransaction(operation) {
+          await operation();
+        },
+        async endSession() {}
+      };
+    }
+  };
+
+  for (const initialStatus of ['Pending', 'Queued']) {
+    const orderId = new ObjectId();
+    const state = {
+      order: { _id: orderId, TrackingTokenHash: tokenHash, OrderStatus: initialStatus },
+      queue: initialStatus === 'Queued' ? [{ OrderID: orderId }] : []
+    };
+    const database = {
+      collection(name) {
+        if (name === 'Orders') {
+          return {
+            async findOne(filter) {
+              if (filter.TrackingTokenHash !== tokenHash) {
+                return null;
+              }
+              if (filter.OrderStatus?.$in
+                && !filter.OrderStatus.$in.includes(state.order.OrderStatus)) {
+                return null;
+              }
+              return state.order;
+            },
+            async updateOne(filter, update) {
+              if (!filter.OrderStatus.$in.includes(state.order.OrderStatus)) {
+                return { modifiedCount: 0 };
+              }
+              Object.assign(state.order, update.$set);
+              return { modifiedCount: 1 };
+            }
+          };
+        }
+        if (name === 'Queue') {
+          return {
+            async deleteOne(filter) {
+              const index = state.queue.findIndex(entry => entry.OrderID.equals(filter.OrderID));
+              if (index < 0) {
+                return { deletedCount: 0 };
+              }
+              state.queue.splice(index, 1);
+              return { deletedCount: 1 };
+            }
+          };
+        }
+        throw new Error(`Unexpected collection: ${name}`);
+      }
+    };
+
+    assert.deepEqual(
+      await cancelOrderWithTrackingToken({ client, database, token }),
+      { status: 'Cancelled', lastUpdated: state.order.CustomerCancelledAt.toISOString() }
+    );
+    assert.equal(state.order.OrderStatus, 'Cancelled');
+    assert.ok(state.order.CustomerCancelledAt instanceof Date);
+    assert.equal(state.queue.length, 0);
+    await assert.rejects(
+      cancelOrderWithTrackingToken({ client, database, token }),
+      error => error.statusCode === 409
+    );
+  }
+
+  const processingOrder = {
+    _id: new ObjectId(),
+    TrackingTokenHash: tokenHash,
+    OrderStatus: 'Processing'
+  };
+  const processingDatabase = {
+    collection(name) {
+      assert.equal(name, 'Orders');
+      return {
+        async findOne(filter) {
+          return filter.OrderStatus?.$in ? null : processingOrder;
+        },
+        async updateOne() {
+          throw new Error('Production orders must not be updated by customer cancellation.');
+        }
+      };
+    }
+  };
+  await assert.rejects(
+    cancelOrderWithTrackingToken({ client, database: processingDatabase, token }),
+    error => error.statusCode === 409 && /production has started/.test(error.message)
+  );
+  assert.equal(processingOrder.OrderStatus, 'Processing');
+  assert.equal(await cancelOrderWithTrackingToken({
+    client,
+    database: processingDatabase,
+    token: 'invalid'
+  }), null);
+});
+
+test('tracking status identifies customer cancellations separately from rejections', async () => {
+  const token = 'cd'.repeat(32);
+  const orderId = new ObjectId();
+  const cancelledAt = new Date('2026-12-08T07:00:00.000Z');
+  const database = {
+    collection(name) {
+      if (name === 'Orders') {
+        return {
+          async findOne() {
+            return {
+              _id: orderId,
+              OrderNumber: 'PE-18',
+              OrderStatus: 'Cancelled',
+              OrderDate: new Date('2026-12-08T06:00:00.000Z'),
+              CustomerCancelledAt: cancelledAt
+            };
+          }
+        };
+      }
+      assert.equal(name, 'OrderItem');
+      return {
+        find() {
+          return { async toArray() { return []; } };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(await getOrderTrackingStatus(database, token), {
+    orderNumber: 'PE-18',
+    description: 'Print order',
+    status: 'Cancelled',
+    lastUpdated: cancelledAt.toISOString()
+  });
 });
 
 test('saved tracking links can be checked together and only existing links are returned', async () => {
@@ -900,6 +1040,33 @@ test('production queue includes queued, processing, and ready-for-pickup orders'
   assert.deepEqual(query, {
     OrderStatus: { $in: ['Queued', 'Processing', 'Ready for Pickup'] }
   });
+});
+
+test('admin separates customer-cancelled orders from staff rejections', async () => {
+  const filters = [];
+  const database = {
+    collection(name) {
+      assert.equal(name, 'Orders');
+      return {
+        find(filter) {
+          filters.push(filter);
+          const cursor = {
+            sort() { return cursor; },
+            limit() { return cursor; },
+            async toArray() { return []; }
+          };
+          return cursor;
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(await listAdminOrders(database, 'Cancelled'), []);
+  assert.deepEqual(await listAdminOrders(database, 'Rejected'), []);
+  assert.deepEqual(filters, [
+    { OrderStatus: 'Cancelled', CustomerCancelledAt: { $exists: true } },
+    { OrderStatus: 'Cancelled', RejectedAt: { $exists: true } }
+  ]);
 });
 
 test('admin order lists route PDF files through the protected download endpoint', async () => {

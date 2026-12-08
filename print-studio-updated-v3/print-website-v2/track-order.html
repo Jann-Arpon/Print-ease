@@ -19,7 +19,7 @@
     <main class="order-tracking-main">
       <a class="back-home" href="cart.html#saved-orders">← Back to my orders</a>
       <h1>Track your order</h1>
-      <p class="order-tracking-note">This private link shows status only. Keep it saved; anyone with the link can view this order's status.</p>
+      <p class="order-tracking-note">Use this private link to check your order status or cancel before production begins. Anyone with the link can view the order and cancel it while eligible, so keep it private.</p>
       <section class="order-tracking-card" aria-live="polite">
         <p class="order-tracking-message" data-tracking-message role="status">Loading your order status...</p>
         <dl class="order-tracking-details" data-tracking-details hidden>
@@ -41,6 +41,7 @@
           </div>
         </dl>
         <button class="checkout-submit" data-tracking-refresh type="button">Refresh status</button>
+        <button class="cart-action-button cart-action-button--secondary" data-tracking-cancel type="button" hidden>Cancel order</button>
       </section>
     </main>
 
