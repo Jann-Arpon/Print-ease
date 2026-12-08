@@ -39,21 +39,7 @@ const renderSavedOrders = () => {
       trackingLink.href = `track-order.html#${encodeURIComponent(order.trackingToken)}`;
       trackingLink.textContent = 'Check status';
 
-      const removeButton = document.createElement('button');
-      removeButton.className = 'cart-action-button cart-action-button--secondary';
-      removeButton.type = 'button';
-      removeButton.textContent = 'Remove saved link';
-      removeButton.addEventListener('click', () => {
-        try {
-          window.PrintEaseOrderTracking.removeOrder(order.orderNumber);
-          renderSavedOrders();
-        } catch (error) {
-          console.error('Could not remove the saved order link.', error);
-          savedOrdersStatus.textContent = error.message || 'Could not remove this saved order link.';
-        }
-      });
-
-      actions.append(trackingLink, removeButton);
+      actions.append(trackingLink);
       card.append(heading, actions);
       savedOrdersList.append(card);
     });
