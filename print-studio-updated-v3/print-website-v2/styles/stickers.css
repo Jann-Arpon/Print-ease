@@ -1,5 +1,5 @@
 .sticker-order {
-  width: min(100%, 760px);
+  width: min(100%, 980px);
   margin: 0 auto;
   padding: 28px 0;
 }
@@ -40,37 +40,24 @@
 
 .sticker-progress span {
   display: block;
-  width: 33.333%;
+  width: 50%;
   height: 100%;
   background: #000;
   transition: width .2s ease;
 }
 
-.sticker-sheet-info {
-  margin-bottom: 24px;
-  padding: 16px;
-  border: 1px solid #000;
-}
-
-.sticker-sheet-info h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-}
-
-.sticker-sheet-info p {
-  margin: 0;
-  font-size: 14px;
-}
-
+.sticker-file,
 .sticker-copies,
-.sticker-file {
+.sticker-paper-type {
   display: block;
-  margin: 0 0 24px;
+  margin: 0 0 18px;
   font-weight: bold;
 }
 
+.sticker-file input,
 .sticker-copies input,
-.sticker-file input {
+.sticker-paper-type select {
+  display: block;
   width: 100%;
   min-height: 48px;
   margin-top: 8px;
@@ -79,43 +66,106 @@
   background: #fff;
 }
 
-.sticker-cut-notice {
+.sticker-file-status,
+.sticker-notice {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sticker-file-status {
+  min-height: 1.5em;
+  margin: -10px 0 20px;
+}
+
+.sticker-sheet-info {
+  margin: 0 0 20px;
+  padding: 12px;
+  border: 1px solid #000;
+}
+
+.sticker-sheet-info h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+.sticker-sheet-info p {
   margin: 0;
+  font-size: 14px;
+}
+
+.sticker-visuals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px;
+  margin: 24px 0;
+}
+
+.sticker-inspiration,
+.sticker-design-preview {
+  min-width: 0;
+  margin: 0;
+}
+
+.sticker-inspiration figcaption,
+.sticker-design-preview h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.sticker-inspiration img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  object-fit: contain;
+  border: 1px solid #ccc;
+  background: #f2f2f2;
+}
+
+.sticker-preview-stage {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 210 / 297;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px dashed #888;
+  background: #fff;
+}
+
+.sticker-preview-stage p {
+  max-width: 80%;
+  color: #555;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.sticker-preview-stage img,
+.sticker-preview-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+}
+
+.sticker-price-estimate {
+  margin: 18px 0;
+  padding: 12px;
+  border: 1px solid #000;
+  font-weight: bold;
+}
+
+.sticker-cut-notice {
+  margin: 0 0 22px;
   padding: 14px;
   border-left: 4px solid #000;
   background: #f2f2f2;
   font-size: 14px;
   line-height: 1.5;
-}
-
-.sticker-examples {
-  margin-top: 28px;
-}
-
-.sticker-examples h2 {
-  margin: 0 0 14px;
-  font-size: 20px;
-}
-
-.sticker-examples-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.sticker-example-placeholder {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  background: #000;
-}
-
-.sticker-file-status,
-.sticker-notice {
-  font-size: 13px;
-}
-
-.sticker-file-status {
-  margin: -14px 0 24px;
 }
 
 .sticker-summary {
@@ -145,11 +195,20 @@
   margin: 22px 0;
 }
 
-.sticker-navigation,
-.sticker-actions {
+.sticker-navigation {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.sticker-actions {
+  display: flex;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+.sticker-actions .sticker-submit {
+  width: min(100%, 360px);
 }
 
 .sticker-navigation {
@@ -157,7 +216,8 @@
 }
 
 .sticker-navigation button,
-.sticker-submit {
+.sticker-submit,
+.sticker-next {
   min-width: 0;
   min-height: 50px;
   padding: 10px 18px;
@@ -165,11 +225,14 @@
   font-weight: bold;
 }
 
-.sticker-previous {
+.sticker-previous,
+.sticker-submit--secondary {
+  color: #000;
   background: #fff;
 }
 
-.sticker-next {
+.sticker-next,
+.sticker-submit {
   color: #fff;
   background: #000;
 }
@@ -177,10 +240,19 @@
 .sticker-submit {
   width: 100%;
   padding: 10px 12px;
-  color: #fff;
-  background: #000;
+  cursor: pointer;
+}
+
+.sticker-submit:disabled {
   opacity: .5;
   cursor: not-allowed;
+}
+
+.sticker-next {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  cursor: pointer;
 }
 
 .sticker-error {
@@ -189,7 +261,13 @@
   font-size: 14px;
 }
 
-@media (max-width: 600px) {
+.cart-order-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
   .page-stickers .services-main--simple {
     padding: 12px;
   }
@@ -199,59 +277,31 @@
     padding: 12px 0;
   }
 
-  .sticker-form,
-  .sticker-step {
-    min-width: 0;
-    width: 100%;
-  }
-
   .sticker-order-header h1,
   .sticker-step h2 {
     font-size: 26px;
   }
 
-  .sticker-step[data-sticker-step="1"] {
-    padding-top: 16px;
-  }
-
-  .sticker-step[data-sticker-step="1"] .sticker-file {
-    margin-bottom: 16px;
-  }
-
-  .sticker-step[data-sticker-step="1"] .sticker-file input {
-    min-height: 64px;
-    margin-top: 12px;
-    padding: 14px 12px;
-  }
-
-  .sticker-step[data-sticker-step="1"] .sticker-file-status {
-    margin: 0 0 28px;
-    line-height: 1.5;
-  }
-
-  .sticker-step[data-sticker-step="1"] .sticker-examples {
-    margin-top: 72px;
-  }
-
-  .sticker-navigation,
-  .sticker-actions {
-    gap: 8px;
-  }
-
-  .sticker-examples-grid {
+  .sticker-visuals {
     grid-template-columns: 1fr;
     gap: 22px;
   }
 
-  .sticker-navigation button {
+  .sticker-inspiration img,
+  .sticker-preview-stage {
+    width: min(100%, 320px);
+  }
+
+  .sticker-navigation {
+    gap: 8px;
+  }
+
+  .sticker-navigation button,
+  .sticker-submit,
+  .sticker-next {
     width: 100%;
     padding-right: 8px;
     padding-left: 8px;
-  }
-
-  .sticker-submit {
-    padding-right: 6px;
-    padding-left: 6px;
     font-size: 13px;
   }
 }

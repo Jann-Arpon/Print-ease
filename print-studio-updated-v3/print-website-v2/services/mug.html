@@ -14,6 +14,7 @@
   <script src="../js/design-file-tools.js" defer></script>
   <script src="../js/cart-order.js" defer></script>
   <script src="../js/mug-order.js" defer></script>
+  <script type="module" src="../js/mug-3d-preview.js"></script>
 </head>
 <body class="page-mug">
   <div class="site-wrap">
@@ -50,13 +51,25 @@
             <section class="mug-inspiration" aria-labelledby="mugInspirationTitle">
               <h2 id="mugInspirationTitle">Design inspiration</h2>
               <div class="mug-inspiration-grid">
-                <article class="mug-inspiration-item">
+                <article class="mug-inspiration-item mug-preview-item">
                   <img class="mug-inspiration-placeholder mug-inspiration-image" src="../assets/mug-design-guide.jpg" alt="Standard mug with a printable design area measuring 8 cm wide by 9.6 cm high">
                   <h3>Print area guide</h3>
                 </article>
                 <article class="mug-inspiration-item">
-                  <div class="mug-inspiration-placeholder" aria-hidden="true"></div>
-                  <h3>Inspiration 02</h3>
+                  <div class="mug-preview-scene" data-mug-preview role="img" aria-label="Interactive three-dimensional mug preview. Drag horizontally to rotate.">
+                    <p class="mug-preview-loading">Loading 3D preview...</p>
+                  </div>
+                  <h3>3D mug preview</h3>
+                  <p class="mug-preview-help">Drag the mug to rotate it through 180 degrees. Use the sliders to rotate precisely and resize your design.</p>
+                  <label class="mug-preview-control" for="mugRotation">
+                    Rotate mug <output id="mugRotationValue" for="mugRotation">0°</output>
+                  </label>
+                  <input id="mugRotation" type="range" min="0" max="180" step="1" value="0" disabled>
+                  <label class="mug-preview-control" for="mugDesignScale">
+                    Design size <output id="mugDesignScaleValue" for="mugDesignScale">100%</output>
+                  </label>
+                  <input id="mugDesignScale" type="range" min="25" max="200" step="5" value="100" disabled>
+                  <p class="mug-preview-status" data-mug-preview-status role="status" aria-live="polite">Your design stays on this device.</p>
                 </article>
               </div>
             </section>

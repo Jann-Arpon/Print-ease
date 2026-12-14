@@ -44,6 +44,9 @@ const summarizeOrderItem = item => {
   if (item.ProductName === 'Custom tarpaulin') {
     return `${quantity} ${quantity === 1 ? 'tarpaulin' : 'tarpaulins'}`;
   }
+  if (item.Options?.merchandiseKind === 'Retail') {
+    return `${quantity} × ${item.ProductName}`;
+  }
   return 'Print order';
 };
 
@@ -133,6 +136,9 @@ const getInventoryRequirements = orderItems => {
     }
 
     const options = item.Options || {};
+    if (item.ItemType === 'Merchandise' && options.merchandiseKind === 'Retail') {
+      continue;
+    }
     if (typeof options.paperType === 'string') {
       const paperStockName = paperStockNames[options.paperType];
       const paperSize = typeof options.paperSize === 'string'
@@ -213,7 +219,7 @@ const deductOrderInventory = async (database, orderId, session) => {
   const orderItems = await database.collection('OrderItem')
     .find(
       { OrderID: orderId },
-      { session, projection: { Quantity: 1, Options: 1, ProductName: 1 } }
+      { session, projection: { ItemType: 1, Quantity: 1, Options: 1, ProductName: 1 } }
     )
     .toArray();
   if (!orderItems.length) {

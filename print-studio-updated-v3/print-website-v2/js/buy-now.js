@@ -36,30 +36,32 @@ const renderItem = (item, analysis) => {
   });
   card.append(details);
 
-  const fileLabel = document.createElement('p');
-  fileLabel.className = 'cart-item-file';
-  fileLabel.textContent = `Design file: ${item.file.name} (${formatFileSize(item.file.size)})`;
-  card.append(fileLabel);
-
-  const fileCheck = document.createElement('div');
-  fileCheck.className = 'design-file-check cart-design-file-check';
-  window.PrintEaseDesignFiles.renderCheck(fileCheck, analysis);
-  card.append(fileCheck);
-
-  const previewButton = document.createElement('button');
-  previewButton.className = 'cart-action-button';
-  previewButton.type = 'button';
-  previewButton.textContent = 'Preview design';
-  previewButton.addEventListener('click', () => {
-    window.PrintEaseDesignFiles.showPreview(
-      item.file.blob,
-      item.file.name,
-      item.file.type
-    );
-  });
   const actions = document.createElement('div');
   actions.className = 'cart-item-actions';
-  actions.append(previewButton);
+  if (item.file) {
+    const fileLabel = document.createElement('p');
+    fileLabel.className = 'cart-item-file';
+    fileLabel.textContent = `Design file: ${item.file.name} (${formatFileSize(item.file.size)})`;
+    card.append(fileLabel);
+
+    const fileCheck = document.createElement('div');
+    fileCheck.className = 'design-file-check cart-design-file-check';
+    window.PrintEaseDesignFiles.renderCheck(fileCheck, analysis);
+    card.append(fileCheck);
+
+    const previewButton = document.createElement('button');
+    previewButton.className = 'cart-action-button';
+    previewButton.type = 'button';
+    previewButton.textContent = 'Preview design';
+    previewButton.addEventListener('click', () => {
+      window.PrintEaseDesignFiles.showPreview(
+        item.file.blob,
+        item.file.name,
+        item.file.type
+      );
+    });
+    actions.append(previewButton);
+  }
   card.append(actions);
   itemContainer.replaceChildren(card);
 };
@@ -84,29 +86,35 @@ const checkCheckoutAvailability = async () => {
 
 const initialize = async () => {
   if (!itemId) {
-    pageStatus.textContent = 'No direct checkout item was selected. Return to a supported service and choose Print Now.';
+    pageStatus.textContent = 'No direct checkout item was selected. Return to a product and choose Buy now.';
     return;
   }
 
   try {
     buyNowItem = await window.PrintEaseCart.getBuyNow(itemId);
     if (!buyNowItem) {
-      pageStatus.textContent = 'This direct checkout item is no longer available. Return to the service and choose Print Now again.';
+      pageStatus.textContent = 'This direct checkout item is no longer available. Return to the product and choose Buy now again.';
       return;
     }
 
-    const analysis = buyNowItem.file.analysis || await window.PrintEaseDesignFiles.analyze(
-      buyNowItem.file.blob,
-      buyNowItem.formId,
-      buyNowItem.options
-    );
+    const analysis = buyNowItem.file
+      ? buyNowItem.file.analysis || await window.PrintEaseDesignFiles.analyze(
+        buyNowItem.file.blob,
+        buyNowItem.formId,
+        buyNowItem.options
+      )
+      : null;
     renderItem(buyNowItem, analysis);
     pageStatus.textContent = '';
+    document.querySelector('h1').textContent = buyNowItem.file ? 'Print Now' : 'Buy now';
+    if (!buyNowItem.file) {
+      cancelLink.href = 'index.html#merchandise-heading';
+    }
     checkoutPanel.hidden = false;
     await checkCheckoutAvailability();
   } catch (error) {
     console.error('Could not load the direct checkout item.', error);
-    pageStatus.textContent = 'Could not load this design from browser storage. Return to the service and try again.';
+    pageStatus.textContent = 'Could not load this item from browser storage. Return to the product and try again.';
   }
 };
 
@@ -131,15 +139,19 @@ checkoutForm.addEventListener('submit', async event => {
         options: buyNowItem.options,
         summary: buyNowItem.summary,
         pdfPageCount: buyNowItem.pdfPageCount,
-        file: {
-          name: buyNowItem.file.name,
-          type: buyNowItem.file.type,
-          size: buyNowItem.file.size
-        }
+        ...(buyNowItem.file ? {
+          file: {
+            name: buyNowItem.file.name,
+            type: buyNowItem.file.type,
+            size: buyNowItem.file.size
+          }
+        } : {})
       }]
     }));
-    const uploadBlob = await window.PrintEaseCart.prepareFileForUpload(buyNowItem.file);
-    formData.append('files', uploadBlob, buyNowItem.file.name);
+    if (buyNowItem.file) {
+      const uploadBlob = await window.PrintEaseCart.prepareFileForUpload(buyNowItem.file);
+      formData.append('files', uploadBlob, buyNowItem.file.name);
+    }
 
     const response = await fetch('/api/orders', {
       method: 'POST',
@@ -174,7 +186,7 @@ checkoutForm.addEventListener('submit', async event => {
       await window.PrintEaseCart.clearBuyNow(itemId);
     } catch (error) {
       console.error('The order was submitted, but its local checkout item could not be cleared.', error);
-      orderConfirmation.append(document.createTextNode(' The design is still saved in this browser; do not submit it again.'));
+      orderConfirmation.append(document.createTextNode(' This item is still saved in this browser; do not submit it again.'));
     }
   } catch (error) {
     console.error('Could not submit the direct checkout order.', error);

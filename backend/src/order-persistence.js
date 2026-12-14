@@ -69,8 +69,8 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
         PaymentStatus: 'Unpaid'
       }, { session });
 
-      for (let index = 0; index < draft.items.length; index += 1) {
-        const item = draft.items[index];
+      let fileIndex = 0;
+      for (const item of draft.items) {
         const orderItemId = new ObjectId();
         await database.collection('OrderItem').insertOne({
           _id: orderItemId,
@@ -87,7 +87,10 @@ export const createPendingOrder = async ({ client, database, draft, uploadedAsse
         }, { session });
 
         const file = item.file;
-        const asset = uploadedAssets[index];
+        if (!file) {
+          continue;
+        }
+        const asset = uploadedAssets[fileIndex++];
         await database.collection('OrderFile').insertOne({
           OrderItemID: orderItemId,
           FileName: file.originalname.split(/[\\/]/).pop().slice(0, 255),

@@ -22,6 +22,41 @@ try {
       productName: 'Mug Printing - Standard',
       description: 'Standard 8 x 3.5 in mug printing.',
       basePrice: '200.00'
+    },
+    {
+      productName: 'Eraser Small',
+      description: 'Small eraser.',
+      basePrice: '5.00'
+    },
+    {
+      productName: 'Flex Stick Ballpen',
+      description: 'Flex stick ballpen.',
+      basePrice: '10.00'
+    },
+    {
+      productName: 'Mongol 2 Pencil',
+      description: 'Mongol 2 pencil.',
+      basePrice: '15.00'
+    },
+    {
+      productName: 'Envelope Small',
+      description: 'Small envelope.',
+      basePrice: '5.00'
+    },
+    {
+      productName: 'Envelope Long',
+      description: 'Long envelope.',
+      basePrice: '10.00'
+    },
+    {
+      productName: 'Folder Short',
+      description: 'Short folder.',
+      basePrice: '10.00'
+    },
+    {
+      productName: 'Folder Long',
+      description: 'Long folder.',
+      basePrice: '15.00'
     }
   ];
   for (const item of catalogItems) {

@@ -22,76 +22,82 @@
       <section class="sticker-order" id="stickerOrder" aria-labelledby="stickerOrderTitle">
         <div class="sticker-order-header">
           <a class="sticker-back-link" href="../services.html">← ALL SERVICES</a>
-          <p class="sticker-step-count" id="stickerStepCount">STEP 1 OF 3</p>
+          <p class="sticker-step-count" id="stickerStepCount">STEP 1 OF 2</p>
           <h1 id="stickerOrderTitle" tabindex="-1">Sticker printing</h1>
           <div class="sticker-progress" aria-hidden="true"><span id="stickerProgress"></span></div>
         </div>
 
         <form class="sticker-form" id="stickerOrderForm" novalidate>
+          <input type="hidden" name="paperSize" value="A4 (210 × 297 mm)">
           <div class="sticker-step" data-sticker-step="0">
-            <section class="sticker-sheet-info" aria-labelledby="stickerSheetTitle">
-              <h2 id="stickerSheetTitle">A4 sticker sheets</h2>
-              <p>Sticker paper is available in A4 only (210 × 297 mm).</p>
-            </section>
+            <label class="sticker-file" for="stickerFile">Upload your sticker design
+              <input id="stickerFile" name="file" type="file" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" required>
+            </label>
+            <p class="sticker-file-status" id="stickerFileStatus" aria-live="polite">PDF, PNG, or JPG/JPEG. Your picture stays on this device.</p>
 
-            <label class="sticker-copies" for="stickerCopies">Number of sheets
-              <input id="stickerCopies" name="copies" type="number" min="1" step="1" value="1" required>
+            <label class="sticker-copies" for="stickerCopies">Quantity (copies)
+              <input id="stickerCopies" name="copies" type="number" min="1" max="1000" step="1" value="1" required>
             </label>
 
+            <label class="sticker-paper-type" for="stickerPaperType">Paper type
+              <select id="stickerPaperType" name="paperType" required>
+                <option value="sticker" selected>Sticker paper</option>
+              </select>
+            </label>
+
+            <section class="sticker-sheet-info" aria-labelledby="stickerSheetTitle">
+              <h2 id="stickerSheetTitle">Default size: A4</h2>
+              <p>Each copy prints on one full A4 sticker sheet (210 × 297 mm).</p>
+            </section>
+
+            <div class="sticker-visuals">
+              <figure class="sticker-inspiration">
+                <figcaption>Inspiration</figcaption>
+                <img src="../assets/STICKERS.jpg" alt="Sticker print inspiration sample">
+              </figure>
+              <section class="sticker-design-preview" aria-labelledby="stickerPreviewTitle">
+                <h2 id="stickerPreviewTitle">Your picture preview</h2>
+                <div class="sticker-preview-stage" id="stickerPreviewStage" role="img" aria-label="Your A4 sticker design preview will appear here">
+                  <p>Upload a picture or PDF to preview it on an A4 sheet.</p>
+                </div>
+              </section>
+            </div>
+
+            <p class="sticker-price-estimate" id="stickerPriceEstimate" aria-live="polite">Estimated total: ₱40.00 (1 sheet × ₱40.00)</p>
             <p class="sticker-cut-notice"><strong>Please note:</strong> We print your design on full sticker sheets. Individual stickers are not cut out.</p>
 
-            <section class="sticker-examples" aria-labelledby="stickerExamplesTitle">
-              <h2 id="stickerExamplesTitle">Example prints</h2>
-              <div class="sticker-examples-grid">
-                <div class="sticker-example-placeholder" aria-hidden="true"></div>
-                <div class="sticker-example-placeholder" aria-hidden="true"></div>
-              </div>
-            </section>
+            <label class="print-comments" for="stickerComments">Comments / additional instructions
+              <textarea id="stickerComments" name="comments" rows="3" placeholder="Optional instructions for your print job"></textarea>
+              <small>Optional</small>
+            </label>
+            <button class="sticker-next" id="stickerNext" type="button">Continue</button>
           </div>
 
           <div class="sticker-step" data-sticker-step="1" hidden>
-            <label class="sticker-file" for="stickerFile">Upload your A4 design
-              <input id="stickerFile" name="file" type="file" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" required>
-            </label>
-            <p class="sticker-file-status" id="stickerFileStatus" aria-live="polite">PDF, PNG, or JPG/JPEG. For best results, prepare your artwork to fit an A4 page. Your file stays on this device.</p>
-
-            <label class="print-comments" for="stickerComments">Comments / additional instructions
-              <textarea id="stickerComments" name="comments" rows="4" placeholder="Optional instructions for your print job"></textarea>
-              <small>Optional</small>
-            </label>
-
-            <section class="sticker-examples" aria-labelledby="stickerUploadExamplesTitle">
-              <h2 id="stickerUploadExamplesTitle">Example prints</h2>
-              <div class="sticker-examples-grid">
-                <div class="sticker-example-placeholder" aria-hidden="true"></div>
-                <div class="sticker-example-placeholder" aria-hidden="true"></div>
-              </div>
-            </section>
-          </div>
-
-          <div class="sticker-step" data-sticker-step="2" hidden>
             <h2>Review your order</h2>
             <dl class="sticker-summary">
               <div><dt>Product</dt><dd>A4 sticker sheet (210 × 297 mm)</dd></div>
+              <div><dt>Paper type</dt><dd>Sticker paper</dd></div>
               <div><dt>Quantity</dt><dd id="summaryCopies"></dd></div>
+              <div><dt>Total sheets</dt><dd id="summarySheets"></dd></div>
               <div><dt>Design file</dt><dd id="summaryFile"></dd></div>
               <div><dt>Format</dt><dd id="summaryFormat"></dd></div>
               <div><dt>File size</dt><dd id="summaryFileSize"></dd></div>
+              <div><dt>PDF pages</dt><dd id="summaryPages"></dd></div>
               <div><dt>Cutting</dt><dd>Full sheets; no individual cutting</dd></div>
               <div><dt>Comments</dt><dd id="summaryComments">No additional instructions</dd></div>
-              <div><dt>Price</dt><dd>Not available yet</dd></div>
+              <div><dt>Estimated price</dt><dd id="summaryPrice">₱40.00</dd></div>
             </dl>
-            <p class="sticker-notice">Sticker pricing and online checkout are not available yet.</p>
+            <p class="sticker-notice">Sticker printing is ₱40.00 per A4 sheet. Staff review every order; pay online with InstaPay QR.</p>
             <div class="sticker-actions">
-              <button class="sticker-submit" type="button" disabled>Print Now</button>
-              <button class="sticker-submit" type="button" data-add-to-cart disabled>Add To Cart</button>
+              <button class="sticker-submit" type="button" data-buy-now>Print Now</button>
             </div>
           </div>
 
           <p class="sticker-error" id="stickerError" role="alert" hidden></p>
           <div class="sticker-navigation">
             <button class="sticker-previous" id="stickerPrevious" type="button">All services</button>
-            <button class="sticker-next" id="stickerNext" type="button">Continue</button>
+            <button class="sticker-add-to-cart sticker-submit sticker-submit--secondary" type="button" data-add-to-cart hidden>Add To Cart</button>
           </div>
         </form>
       </section>

@@ -1,5 +1,5 @@
 const guestOrderForm = document.querySelector(
-  '#paperOrderForm, #tarpOrderForm, #stickerOrderForm, #tshirtOrderForm, #mugOrderForm'
+  '#paperOrderForm, #pictureOrderForm, #tarpOrderForm, #stickerOrderForm, #tshirtOrderForm, #mugOrderForm'
 );
 
 if (guestOrderForm) {

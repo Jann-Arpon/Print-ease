@@ -1,0 +1,320 @@
+.marketing-order {
+  width: min(100%, 840px);
+  margin: 0 auto;
+  padding: 28px 0;
+}
+
+.marketing-order-header {
+  margin-bottom: 28px;
+}
+
+.marketing-back-link {
+  font-size: 12px;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.marketing-step-count {
+  margin: 26px 0 8px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.marketing-order-header h1,
+.marketing-step h2 {
+  margin: 0 0 18px;
+  font-size: 30px;
+}
+
+.marketing-progress {
+  height: 4px;
+  background: #ddd;
+}
+
+.marketing-progress span {
+  display: block;
+  width: 33.333%;
+  height: 100%;
+  background: #000;
+  transition: width .2s ease;
+}
+
+.marketing-paper-type,
+.marketing-quantity,
+.marketing-file {
+  display: block;
+  margin: 0 0 20px;
+  font-weight: bold;
+}
+
+.marketing-paper-type select,
+.marketing-quantity input,
+.marketing-file input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #000;
+  background: #fff;
+}
+
+.marketing-size-info {
+  margin: 0 0 20px;
+  padding: 12px;
+  border: 1px solid #000;
+}
+
+.marketing-size-info h2 {
+  margin: 0 0 5px;
+  font-size: 18px;
+}
+
+.marketing-size-info p {
+  margin: 0;
+}
+
+.marketing-sides {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 0;
+  border: 0;
+}
+
+.marketing-sides legend {
+  margin-bottom: 10px;
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.marketing-sides label {
+  min-height: 58px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #000;
+  cursor: pointer;
+}
+
+.marketing-sides label:has(input:checked) {
+  color: #fff;
+  background: #000;
+}
+
+.marketing-sides input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: #000;
+}
+
+.marketing-sides label:has(input:checked) input {
+  accent-color: #fff;
+}
+
+.marketing-sides span {
+  display: grid;
+  gap: 4px;
+}
+
+.marketing-sides small {
+  font-size: 12px;
+}
+
+.marketing-inspiration {
+  width: min(100%, 420px);
+  margin: 22px auto;
+}
+
+.marketing-inspiration figcaption {
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+.marketing-inspiration img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  object-fit: contain;
+  border: 1px solid #ccc;
+  background: #f2f2f2;
+}
+
+.marketing-price {
+  margin: 18px 0;
+  padding: 12px;
+  border: 1px solid #000;
+  font-weight: bold;
+}
+
+.marketing-file-status,
+.marketing-notice {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.marketing-file-status {
+  margin-top: -10px;
+}
+
+.marketing-preview {
+  min-height: 180px;
+  margin: 18px 0 24px;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+  border: 1px dashed #888;
+}
+
+.marketing-preview > p {
+  grid-column: 1 / -1;
+  align-self: center;
+  color: #555;
+  text-align: center;
+}
+
+.marketing-preview-page {
+  min-width: 0;
+  margin: 0;
+}
+
+.marketing-preview-page figcaption {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.marketing-preview-page img,
+.marketing-preview-page canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 560px;
+  object-fit: contain;
+  border: 1px solid #ccc;
+  background: #fff;
+}
+
+.marketing-summary {
+  margin: 0;
+  border-top: 1px solid #000;
+}
+
+.marketing-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ccc;
+}
+
+.marketing-summary dt {
+  font-weight: bold;
+}
+
+.marketing-summary dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.marketing-notice {
+  margin: 22px 0;
+}
+
+.marketing-actions {
+  display: flex;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+.marketing-navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.marketing-back,
+.marketing-next,
+.marketing-submit {
+  min-width: 0;
+  min-height: 50px;
+  padding: 10px 18px;
+  border: 1px solid #000;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.marketing-back {
+  color: #000;
+  background: #fff;
+}
+
+.marketing-next,
+.marketing-submit {
+  color: #fff;
+  background: #000;
+}
+
+.marketing-next {
+  width: 100%;
+  margin-top: 18px;
+}
+
+.marketing-actions .marketing-submit {
+  width: min(100%, 360px);
+}
+
+.marketing-add-to-cart {
+  color: #000;
+  background: #fff;
+}
+
+.marketing-error {
+  padding: 10px;
+  border: 1px solid #000;
+  font-size: 14px;
+}
+
+.cart-order-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@media (max-width: 650px) {
+  .page-marketing-print .services-main--simple {
+    padding: 12px;
+  }
+
+  .marketing-order {
+    width: 100%;
+    padding: 12px 0;
+  }
+
+  .marketing-order-header h1,
+  .marketing-step h2 {
+    font-size: 26px;
+  }
+
+  .marketing-preview {
+    grid-template-columns: 1fr;
+  }
+
+  .marketing-navigation {
+    gap: 8px;
+  }
+
+  .marketing-back,
+  .marketing-submit,
+  .marketing-next {
+    padding-right: 8px;
+    padding-left: 8px;
+    font-size: 13px;
+  }
+}

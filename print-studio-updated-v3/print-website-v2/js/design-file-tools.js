@@ -33,10 +33,20 @@ const getAnalysisContext = (source, options = {}) => {
       targetHeightInches = Number(dimensions[2]);
       targetName = paperSize;
     }
+  } else if (formId === 'pictureOrderForm') {
+    const pictureLayout = readFormValue(form, options, 'pictureLayout');
+    const photoSize = pictureLayout === '1x1' ? 1 : 2;
+    targetWidthInches = photoSize;
+    targetHeightInches = photoSize;
+    targetName = `${photoSize} × ${photoSize} in photo print`;
   } else if (formId === 'stickerOrderForm') {
     targetWidthInches = 8.27;
     targetHeightInches = 11.69;
     targetName = 'A4 sticker sheet';
+  } else if (formId === 'flyerOrderForm' || formId === 'brochureOrderForm') {
+    targetWidthInches = 8.27;
+    targetHeightInches = 11.69;
+    targetName = 'A4 C2S sheet';
   } else if (formId === 'tarpOrderForm') {
     const widthFeet = Number(readFormValue(form, options, 'width'));
     const heightFeet = Number(readFormValue(form, options, 'height'));

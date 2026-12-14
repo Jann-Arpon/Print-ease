@@ -5,18 +5,91 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Picture Printing | ALJ Print Services</title>
   <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../styles/picture.css">
   <script src="../js/common.js" defer></script>
+  <script src="../js/guest-session.js" defer></script>
+  <script src="../js/cart-storage.js" defer></script>
+  <script src="../js/design-file-tools.js" defer></script>
+  <script src="../js/cart-order.js" defer></script>
+  <script src="../js/picture-order.js" defer></script>
 </head>
 <body>
   <div class="site-wrap">
     <main class="services-main services-main--simple">
-      <a class="back-home" href="../services.html">← ALL SERVICES</a>
-      <h1>Picture printing</h1>
-      <p>More options for picture printing will be added here.</p>
-      <label class="print-comments" for="pictureComments">Comments / additional instructions
-        <textarea id="pictureComments" name="comments" rows="4" placeholder="Optional instructions for your print job"></textarea>
-        <small>Optional</small>
-      </label>
+      <section class="picture-order" aria-labelledby="pictureOrderTitle">
+        <a class="back-home" href="../services.html">← ALL SERVICES</a>
+        <h1 id="pictureOrderTitle">Picture printing</h1>
+        <p>Choose a photo paper layout and preview how your picture will print.</p>
+
+        <form class="picture-form" id="pictureOrderForm" novalidate>
+          <div data-picture-step="0">
+            <fieldset class="picture-paper-type">
+              <legend>Choose paper type</legend>
+              <label class="picture-paper-choice" for="photoPaper">
+                <input id="photoPaper" type="radio" name="paperType" value="photo">
+                <span><strong>Photo paper</strong><small>Glossy photo prints</small></span>
+              </label>
+            </fieldset>
+
+            <div class="picture-customizer" id="pictureOptions" hidden>
+              <section class="picture-layouts" aria-labelledby="pictureLayoutsTitle">
+                <fieldset>
+                  <legend id="pictureLayoutsTitle">Choose a photo size</legend>
+                  <div class="picture-layout-list">
+                    <label class="picture-layout-choice" for="pictureLayout1x1">
+                      <input id="pictureLayout1x1" type="radio" name="pictureLayout" value="1x1">
+                      <span><strong>1 × 1 in</strong></span>
+                      <img src="../assets/picture-layout-1x1.jpg" alt="Example sheet of twelve 1 by 1 inch photo prints">
+                    </label>
+                    <label class="picture-layout-choice" for="pictureLayout2x2">
+                      <input id="pictureLayout2x2" type="radio" name="pictureLayout" value="2x2">
+                      <span><strong>2 × 2 in</strong></span>
+                      <img src="../assets/picture-layout-2x2.jpg" alt="Example sheet of six 2 by 2 inch photo prints">
+                    </label>
+                    <label class="picture-layout-choice" for="pictureLayoutMixed">
+                      <input id="pictureLayoutMixed" type="radio" name="pictureLayout" value="mixed">
+                      <span><strong>1 × 1 in &amp; 2 × 2 in</strong></span>
+                      <img src="../assets/picture-layout-1x1-and-2x2.jpg" alt="Example sheet combining 1 by 1 inch and 2 by 2 inch photo prints">
+                    </label>
+                  </div>
+                </fieldset>
+
+                <label class="picture-file" for="pictureFile">Upload your picture
+                  <input id="pictureFile" name="pictureFile" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg">
+                </label>
+                <p class="picture-file-status" id="pictureFileStatus" aria-live="polite">PNG or JPG/JPEG. Your picture stays on this device.</p>
+                <label class="picture-comments" for="pictureComments">Comments / additional instructions
+                  <textarea id="pictureComments" name="comments" rows="3" placeholder="Optional instructions"></textarea>
+                </label>
+              </section>
+
+              <section class="picture-preview" aria-labelledby="picturePreviewTitle">
+                <h2 id="picturePreviewTitle">Picture preview</h2>
+                <p class="picture-preview-status" id="picturePreviewStatus" role="status" aria-live="polite">Choose a size and upload a picture to preview the print layout.</p>
+                <div class="picture-preview-paper" id="picturePreviewPaper" hidden role="img"></div>
+                <p class="picture-preview-note">Preview shows the same uploaded picture repeated in the selected layout.</p>
+                <p class="picture-price">₱40.00 per photo paper sheet</p>
+                <div class="picture-actions">
+                  <button class="picture-submit" type="button" data-buy-now>Print Now · ₱40.00</button>
+                  <button class="picture-submit picture-submit--secondary" type="button" data-add-to-cart>Add To Cart · ₱40.00</button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <div data-picture-step="1" hidden>
+            <dl class="picture-summary">
+              <div><dt>Product</dt><dd>Picture printing</dd></div>
+              <div><dt>Paper type</dt><dd>Photo paper</dd></div>
+              <div><dt>Paper size</dt><dd>A4 photo sheet</dd></div>
+              <div><dt>Photo layout</dt><dd id="pictureSummaryLayout">12 1 by 1 inch prints</dd></div>
+              <div><dt>Quantity</dt><dd>1 sheet</dd></div>
+              <div><dt>Picture file</dt><dd id="pictureSummaryFile">Not selected</dd></div>
+              <div><dt>Estimated price</dt><dd>₱40.00</dd></div>
+            </dl>
+          </div>
+        </form>
+      </section>
     </main>
   </div>
 </body>

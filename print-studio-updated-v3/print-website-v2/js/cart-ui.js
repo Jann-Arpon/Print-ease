@@ -180,11 +180,13 @@ const renderCartItems = async () => {
       : 'Your cart is empty.';
 
     for (const item of items) {
-      const fileAnalysis = item.file.analysis || await window.PrintEaseDesignFiles.analyze(
-        item.file.blob,
-        item.formId,
-        item.options
-      );
+      const fileAnalysis = item.file
+        ? item.file.analysis || await window.PrintEaseDesignFiles.analyze(
+          item.file.blob,
+          item.formId,
+          item.options
+        )
+        : null;
       const card = document.createElement('article');
       card.className = 'cart-item';
 
@@ -205,43 +207,48 @@ const renderCartItems = async () => {
       });
       card.append(details);
 
-      const fileLabel = document.createElement('p');
-      fileLabel.className = 'cart-item-file';
-      fileLabel.textContent = `Design file: ${item.file.name} (${formatCartFileSize(item.file.size)})`;
-      card.append(fileLabel);
+      if (item.file) {
+        const fileLabel = document.createElement('p');
+        fileLabel.className = 'cart-item-file';
+        fileLabel.textContent = `Design file: ${item.file.name} (${formatCartFileSize(item.file.size)})`;
+        card.append(fileLabel);
 
-      const fileCheck = document.createElement('div');
-      fileCheck.className = 'design-file-check cart-design-file-check';
-      window.PrintEaseDesignFiles.renderCheck(fileCheck, fileAnalysis);
-      card.append(fileCheck);
+        const fileCheck = document.createElement('div');
+        fileCheck.className = 'design-file-check cart-design-file-check';
+        window.PrintEaseDesignFiles.renderCheck(fileCheck, fileAnalysis);
+        card.append(fileCheck);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'cart-item-actions';
 
-      const previewButton = document.createElement('button');
-      previewButton.className = 'cart-action-button';
-      previewButton.type = 'button';
-      previewButton.textContent = 'Preview design';
-      previewButton.addEventListener('click', () => {
-        window.PrintEaseDesignFiles.showPreview(
-          item.file.blob,
-          item.file.name,
-          item.file.type
-        );
-      });
+      if (item.file) {
+        const previewButton = document.createElement('button');
+        previewButton.className = 'cart-action-button';
+        previewButton.type = 'button';
+        previewButton.textContent = 'Preview design';
+        previewButton.addEventListener('click', () => {
+          window.PrintEaseDesignFiles.showPreview(
+            item.file.blob,
+            item.file.name,
+            item.file.type
+          );
+        });
 
-      const downloadButton = document.createElement('button');
-      downloadButton.className = 'cart-action-button';
-      downloadButton.type = 'button';
-      downloadButton.textContent = 'Download design';
-      downloadButton.addEventListener('click', () => {
-        const fileUrl = URL.createObjectURL(item.file.blob);
-        const downloadLink = document.createElement('a');
-        downloadLink.href = fileUrl;
-        downloadLink.download = item.file.name;
-        downloadLink.click();
-        window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-      });
+        const downloadButton = document.createElement('button');
+        downloadButton.className = 'cart-action-button';
+        downloadButton.type = 'button';
+        downloadButton.textContent = 'Download design';
+        downloadButton.addEventListener('click', () => {
+          const fileUrl = URL.createObjectURL(item.file.blob);
+          const downloadLink = document.createElement('a');
+          downloadLink.href = fileUrl;
+          downloadLink.download = item.file.name;
+          downloadLink.click();
+          window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+        });
+        actions.append(previewButton, downloadButton);
+      }
 
       const removeButton = document.createElement('button');
       removeButton.className = 'cart-action-button cart-action-button--secondary';
@@ -260,7 +267,7 @@ const renderCartItems = async () => {
         }
       });
 
-      actions.append(previewButton, downloadButton, removeButton);
+      actions.append(removeButton);
       card.append(actions);
       cartList.append(card);
     }
@@ -299,14 +306,19 @@ if (checkoutForm) {
           options: item.options,
           summary: item.summary,
           pdfPageCount: item.pdfPageCount,
-          file: {
-            name: item.file.name,
-            type: item.file.type,
-            size: item.file.size
-          }
+          ...(item.file ? {
+            file: {
+              name: item.file.name,
+              type: item.file.type,
+              size: item.file.size
+            }
+          } : {})
         }))
       }));
       for (const item of items) {
+        if (!item.file) {
+          continue;
+        }
         const uploadBlob = await window.PrintEaseCart.prepareFileForUpload(item.file);
         formData.append('files', uploadBlob, item.file.name);
       }

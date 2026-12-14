@@ -1,5 +1,5 @@
 const cartOrderForm = document.querySelector(
-  '#paperOrderForm, #tarpOrderForm, #tshirtOrderForm, #mugOrderForm'
+  '#paperOrderForm, #pictureOrderForm, #stickerOrderForm, #flyerOrderForm, #brochureOrderForm, #tarpOrderForm, #tshirtOrderForm, #mugOrderForm'
 );
 
 if (cartOrderForm) {
@@ -7,7 +7,7 @@ if (cartOrderForm) {
   const buyNowButton = cartOrderForm.querySelector('[data-buy-now]');
   const fileInput = cartOrderForm.querySelector('input[type="file"]');
   const reviewStep = [...cartOrderForm.querySelectorAll(
-    '[data-paper-step], [data-tarp-step], [data-sticker-step], [data-tshirt-step], [data-mug-step]'
+    '[data-paper-step], [data-picture-step], [data-print-step], [data-tarp-step], [data-sticker-step], [data-tshirt-step], [data-mug-step]'
   )].pop();
   const cartStatus = document.createElement('p');
   cartStatus.className = 'cart-order-status';
@@ -55,7 +55,7 @@ if (cartOrderForm) {
       if (destination === 'cart') {
         try {
           const currentItems = await window.PrintEaseCart.getItems();
-          const currentFileSize = currentItems.reduce((total, item) => total + item.file.size, 0);
+          const currentFileSize = currentItems.reduce((total, item) => total + (item.file?.size || 0), 0);
           if (currentItems.length >= 10) {
             cartStatus.textContent = 'An order can contain up to 10 items.';
             return;

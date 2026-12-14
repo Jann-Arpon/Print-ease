@@ -166,17 +166,19 @@ const start = async () => {
   });
 
   app.get('/api/checkout/status', async (_request, response) => {
-    const uploadsAvailable = isCloudinaryConfigured();
     const adminAvailable = Boolean(await database.collection('AdminUsers').findOne(
       { IsActive: { $ne: false } },
       { projection: { _id: 1 } }
     ));
-    const available = uploadsAvailable && adminAvailable;
+    const uploadsAvailable = isCloudinaryConfigured();
+    const available = adminAvailable;
     response.json({
       available,
-      message: available ? '' : !uploadsAvailable
-        ? 'Checkout will be available after Cloudinary uploads are configured.'
-        : 'Create an admin account with npm run admin:create before accepting orders.'
+      message: !adminAvailable
+        ? 'Create an admin account with npm run admin:create before accepting orders.'
+        : !uploadsAvailable
+          ? 'Merchandise orders are available; print orders need Cloudinary uploads configured.'
+          : ''
     });
   });
 
@@ -432,15 +434,7 @@ const start = async () => {
     });
   });
 
-  app.post('/api/orders', orderLimiter, (request, response, next) => {
-    if (!isCloudinaryConfigured()) {
-      response.status(503).json({
-        error: 'Order submission is unavailable until Cloudinary is configured.'
-      });
-      return;
-    }
-    next();
-  }, fileUpload.array('files', 10), async (request, response) => {
+  app.post('/api/orders', orderLimiter, fileUpload.array('files', 10), async (request, response) => {
     let uploadedAssets = [];
     try {
       const checkoutValue = request.body.checkout;
@@ -456,6 +450,9 @@ const start = async () => {
       }
 
       const files = request.files || [];
+      if (files.length && !isCloudinaryConfigured()) {
+        throw new OrderError('Print order submission is unavailable until Cloudinary is configured.', 503);
+      }
       if (files.reduce((total, file) => total + file.size, 0) > 50 * 1024 * 1024) {
         throw new OrderError('The combined design files must be 50 MB or smaller.', 400);
       }

@@ -8,7 +8,9 @@ if (tarpOrder) {
   const tarpFileStatus = document.querySelector('#tarpFileStatus');
   const tarpPreview = document.querySelector('#tarpPreview');
   const tarpPreviewShape = document.querySelector('#tarpPreviewShape');
+  const tarpPreviewDesign = document.querySelector('#tarpPreviewDesign');
   const tarpPreviewDimensions = document.querySelector('#tarpPreviewDimensions');
+  const tarpPreviewGridInfo = document.querySelector('#tarpPreviewGridInfo');
   const tarpPreviewPrice = document.querySelector('#tarpPreviewPrice');
   const tarpSizeStatus = document.querySelector('#tarpSizeStatus');
   const tarpStepCount = document.querySelector('#tarpStepCount');
@@ -21,6 +23,7 @@ if (tarpOrder) {
   const acceptedTypes = ['image/png', 'image/jpeg'];
   const acceptedExtensions = ['.png', '.jpg', '.jpeg'];
   let currentTarpStep = 0;
+  let tarpDesignPreviewUrl = null;
   const pricePerSquareFoot = 15;
 
   const formatDimension = value => Number(value.toFixed(2)).toString();
@@ -64,6 +67,7 @@ if (tarpOrder) {
       tarpPreviewShape.hidden = true;
       tarpPreviewPrice.hidden = true;
       tarpPreviewDimensions.textContent = 'Enter a valid size';
+      tarpPreviewGridInfo.textContent = 'Enter a valid size to calculate the grid and area.';
       tarpSizeStatus.textContent = 'Each side must be at least 0.1 ft and no more than 6 ft.';
       tarpSizeStatus.classList.add('tarp-size-status--error');
       return;
@@ -72,17 +76,23 @@ if (tarpOrder) {
     const longestSide = Math.max(width, height);
     tarpPreviewShape.style.width = `${(width / longestSide) * 100}%`;
     tarpPreviewShape.style.height = `${(height / longestSide) * 100}%`;
+    tarpPreviewShape.style.setProperty('--tarp-grid-width', `${100 / width}%`);
+    tarpPreviewShape.style.setProperty('--tarp-grid-height', `${100 / height}%`);
+    const designDescription = tarpPreviewDesign.hidden ? '' : ', showing the uploaded design';
     tarpPreviewShape.setAttribute(
       'aria-label',
-      `Tarp preview, ${formatDimension(width)} ft wide by ${formatDimension(height)} ft high`
+      `Tarp preview, ${formatDimension(width)} ft wide by ${formatDimension(height)} ft high, with grid lines at 1 ft intervals${designDescription}`
     );
     tarpPreviewShape.hidden = false;
     tarpPreviewPrice.hidden = false;
     tarpPreviewDimensions.textContent = `${formatDimension(width)} ft × ${formatDimension(height)} ft`;
+    tarpPreviewGridInfo.textContent = `Grid lines mark 1 ft intervals; each full square is 1 sq ft. Total area: ${formatDimension(width * height)} sq ft.`;
     // Quantity-aware preview
     const quantity = hasValidTarpQuantity() ? getTarpQuantity() : 1;
     tarpPreviewPrice.textContent = `Estimated price: ${formatPrice(width * height * pricePerSquareFoot * quantity)} (${quantity} ${quantity === 1 ? 'tarp' : 'tarps'})`;
-    tarpSizeStatus.textContent = 'Preview proportions are to scale.';
+    tarpSizeStatus.textContent = tarpPreviewDesign.hidden
+      ? 'Preview proportions are to scale.'
+      : 'Your design is fitted inside the preview; proportions are to scale.';
     tarpSizeStatus.classList.remove('tarp-size-status--error');
     document.querySelector('#tarpSelectedSize').textContent = tarpPreviewDimensions.textContent;
   };
@@ -110,6 +120,48 @@ if (tarpOrder) {
       return `${(bytes / 1024).toFixed(1)} KB`;
     }
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const clearTarpDesignPreview = () => {
+    if (tarpDesignPreviewUrl) {
+      URL.revokeObjectURL(tarpDesignPreviewUrl);
+      tarpDesignPreviewUrl = null;
+    }
+    tarpPreviewDesign.removeAttribute('src');
+    tarpPreviewDesign.hidden = true;
+  };
+
+  const showTarpDesignPreview = file => {
+    clearTarpDesignPreview();
+    if (!file) {
+      updateTarpPreview();
+      return;
+    }
+
+    let previewUrl;
+    try {
+      previewUrl = URL.createObjectURL(file);
+    } catch (error) {
+      console.error('Could not create the tarpaulin design preview.', error);
+      tarpSizeStatus.textContent = 'Your design was selected, but its preview could not be displayed.';
+      return;
+    }
+    tarpDesignPreviewUrl = previewUrl;
+    tarpPreviewDesign.onload = () => {
+      if (tarpDesignPreviewUrl !== previewUrl) {
+        return;
+      }
+      tarpPreviewDesign.hidden = false;
+      updateTarpPreview();
+    };
+    tarpPreviewDesign.onerror = () => {
+      if (tarpDesignPreviewUrl !== previewUrl) {
+        return;
+      }
+      clearTarpDesignPreview();
+      tarpSizeStatus.textContent = 'The selected image could not be previewed. Choose a valid PNG or JPG image.';
+    };
+    tarpPreviewDesign.src = previewUrl;
   };
 
   const fillTarpSummary = () => {
@@ -188,16 +240,20 @@ if (tarpOrder) {
     tarpError.hidden = true;
     if (error && tarpFile.files.length) {
       tarpFile.value = '';
+      clearTarpDesignPreview();
+      updateTarpPreview();
       tarpFileStatus.textContent = error;
       return;
     }
     tarpFileStatus.textContent = tarpFile.files.length
       ? `${tarpFile.files[0].name} selected. Your file stays on this device.`
       : 'PNG or JPG/JPEG only. Your file stays on this device.';
+    showTarpDesignPreview(tarpFile.files[0] || null);
   });
 
   tarpWidth.addEventListener('input', updateTarpPreview);
   tarpHeight.addEventListener('input', updateTarpPreview);
   tarpQuantity.addEventListener('input', updateTarpPreview);
+  window.addEventListener('pagehide', clearTarpDesignPreview, { once: true });
   updateTarpPreview();
 }

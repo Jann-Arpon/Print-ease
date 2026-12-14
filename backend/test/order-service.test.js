@@ -56,7 +56,16 @@ const inkStockItems = (quantities = {}) => (
 const createDatabase = ({
   paperPrice = '2.00',
   tarpPrice = '15.00',
-  mugPrice = '200.00'
+  mugPrice = '200.00',
+  retailPrices = {
+    'Eraser Small': '5.00',
+    'Flex Stick Ballpen': '10.00',
+    'Mongol 2 Pencil': '15.00',
+    'Envelope Small': '5.00',
+    'Envelope Long': '10.00',
+    'Folder Short': '10.00',
+    'Folder Long': '15.00'
+  }
 } = {}) => ({
   collection(name) {
     return {
@@ -78,6 +87,13 @@ const createDatabase = ({
           return {
             _id: new ObjectId(),
             BasePrice: Decimal128.fromString(mugPrice),
+            AvailabilityStatus: 'Available'
+          };
+        }
+        if (name === 'Merchandise' && retailPrices[query.ProductName]) {
+          return {
+            _id: new ObjectId(),
+            BasePrice: Decimal128.fromString(retailPrices[query.ProductName]),
             AvailabilityStatus: 'Available'
           };
         }
@@ -208,10 +224,59 @@ test('checkout requires a reachable design file for every cart item', async () =
   );
 });
 
+test('merchandise checkout uses the catalog price and accepts no design file', async () => {
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [{
+      formId: 'merchandiseOrderForm',
+      options: { productName: 'Eraser Small', quantity: '3' },
+      summary: [{ label: 'Price per item', value: '₱0.01' }]
+    }]
+  }), []);
+
+  assert.equal(draft.items[0].productName, 'Eraser Small');
+  assert.equal(draft.items[0].quantity, 3);
+  assert.equal(draft.items[0].unitPriceCents, 500);
+  assert.equal(draft.items[0].subtotalCents, 1500);
+  assert.equal(draft.items[0].file, null);
+  assert.equal(draft.items[0].summary[1].value, '₱5.00');
+  assert.equal(draft.totalCents, 1500);
+
+  await assert.rejects(
+    prepareOrderDraft(createDatabase(), checkout({
+      items: [{
+        formId: 'merchandiseOrderForm',
+        options: { productName: 'Unknown item', quantity: '1' },
+        summary: []
+      }]
+    }), []),
+    /not currently supported/
+  );
+});
+
+test('mixed merchandise and print checkout associates design files only with print items', async () => {
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [
+      {
+        formId: 'merchandiseOrderForm',
+        options: { productName: 'Folder Long', quantity: '2' },
+        summary: []
+      },
+      checkout().items[0]
+    ]
+  }), [pdfFile]);
+
+  assert.equal(draft.items[0].productName, 'Folder Long');
+  assert.equal(draft.items[0].file, null);
+  assert.equal(draft.items[1].productName, 'Paper printing');
+  assert.equal(draft.items[1].file, pdfFile);
+  assert.equal(draft.totalCents, 4200);
+});
+
 test('new orders receive sequential PE order numbers inside their transaction', async () => {
   const sequence = { value: 0 };
   const orders = [];
   const payments = [];
+  const orderFiles = [];
   const database = {
     collection(name) {
       if (name === 'OrderSequence') {
@@ -236,6 +301,8 @@ test('new orders receive sequential PE order numbers inside their transaction', 
             orders.push(document);
           } else if (name === 'Payment') {
             payments.push(document);
+          } else if (name === 'OrderFile') {
+            orderFiles.push(document);
           }
         }
       };
@@ -256,18 +323,32 @@ test('new orders receive sequential PE order numbers inside their transaction', 
     customerPhone: '09171234567',
     paymentMethod: 'GCash',
     totalCents: 500,
-    items: [{
-      itemType: 'Printing',
-      printOptionId: null,
-      merchandiseId: null,
-      quantity: 1,
-      unitPriceCents: 500,
-      subtotalCents: 500,
-      productName: 'Paper printing',
-      options: {},
-      summary: [],
-      file: pdfFile
-    }]
+    items: [
+      {
+        itemType: 'Merchandise',
+        printOptionId: null,
+        merchandiseId: new ObjectId(),
+        quantity: 1,
+        unitPriceCents: 500,
+        subtotalCents: 500,
+        productName: 'Eraser Small',
+        options: { merchandiseKind: 'Retail' },
+        summary: [],
+        file: null
+      },
+      {
+        itemType: 'Printing',
+        printOptionId: null,
+        merchandiseId: null,
+        quantity: 1,
+        unitPriceCents: 500,
+        subtotalCents: 500,
+        productName: 'Paper printing',
+        options: {},
+        summary: [],
+        file: pdfFile
+      }
+    ]
   };
   const uploadedAssets = [{
     secureUrl: 'https://example.test/design.pdf',
@@ -298,6 +379,8 @@ test('new orders receive sequential PE order numbers inside their transaction', 
   );
   assert.notEqual(orders[0].TrackingTokenHash, firstOrder.trackingToken);
   assert.deepEqual(orders.map(order => order.OrderNumber), ['PE-01', 'PE-02']);
+  assert.equal(orderFiles.length, 2);
+  assert.deepEqual(orderFiles.map(file => file.FileName), ['design.pdf', 'design.pdf']);
   assert.deepEqual(
     orders.map(order => [order.CustomerName, order.CustomerPhone, order.StaffID]),
     [
@@ -689,6 +772,12 @@ test('accepting a pending order adds it to the queue exactly once', async () => 
 test('production status advances in order and updates the queue entry', async () => {
   const orderId = new ObjectId();
   const orderItems = [
+    {
+      ItemType: 'Merchandise',
+      Quantity: 2,
+      Options: { merchandiseKind: 'Retail' },
+      ProductName: 'Folder Long'
+    },
     {
       Quantity: 4,
       Options: {

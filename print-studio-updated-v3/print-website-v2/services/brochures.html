@@ -3,20 +3,113 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Order A4 brochure printing on C2S paper at ALJ Print Services.">
   <title>Brochure Printing | ALJ Print Services</title>
   <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../styles/marketing-print.css">
+  <link rel="stylesheet" href="../styles/design-file-tools.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
   <script src="../js/common.js" defer></script>
+  <script src="../js/guest-session.js" defer></script>
+  <script src="../js/cart-storage.js" defer></script>
+  <script src="../js/design-file-tools.js" defer></script>
+  <script src="../js/cart-order.js" defer></script>
+  <script src="../js/marketing-print-order.js" defer></script>
 </head>
-<body>
+<body class="page-services page-marketing-print">
   <div class="site-wrap">
     <main class="services-main services-main--simple">
-      <a class="back-home" href="../services.html">← ALL SERVICES</a>
-      <h1>Brochure printing</h1>
-      <p>More options for brochure printing will be added here.</p>
-      <label class="print-comments" for="brochureComments">Comments / additional instructions
-        <textarea id="brochureComments" name="comments" rows="4" placeholder="Optional instructions for your print job"></textarea>
-        <small>Optional</small>
-      </label>
+      <section class="marketing-order" id="marketingOrder" aria-labelledby="marketingOrderTitle">
+        <div class="marketing-order-header">
+          <a class="marketing-back-link" href="../services.html">← ALL SERVICES</a>
+          <p class="marketing-step-count">STEP 1 OF 3</p>
+          <h1 id="marketingOrderTitle" tabindex="-1">Brochure printing</h1>
+          <div class="marketing-progress" aria-hidden="true"><span></span></div>
+        </div>
+
+        <form id="brochureOrderForm" novalidate>
+          <input type="hidden" name="paperSize" value="A4 (210 × 297 mm)">
+          <div class="marketing-step" data-print-step="0">
+            <label class="marketing-paper-type" for="marketingPaperType">Paper type
+              <select id="marketingPaperType" name="paperType" required>
+                <option value="c2s" selected>C2S</option>
+              </select>
+            </label>
+
+            <label class="marketing-quantity" for="marketingCopies">Quantity (copies)
+              <input id="marketingCopies" name="copies" type="number" min="1" max="1000" step="1" value="1" required>
+            </label>
+
+            <section class="marketing-size-info" aria-label="Paper size">
+              <h2>Default size: A4</h2>
+              <p>210 × 297 mm</p>
+            </section>
+
+            <fieldset class="marketing-sides">
+              <legend>Print option</legend>
+              <label>
+                <input type="radio" name="printSides" value="Front page only" checked>
+                <span><strong>Front page only</strong><small>₱40 per copy</small></span>
+              </label>
+              <label>
+                <input type="radio" name="printSides" value="Back to back">
+                <span><strong>Back to back</strong><small>₱80 per copy</small></span>
+              </label>
+            </fieldset>
+
+            <figure class="marketing-inspiration">
+              <figcaption>Inspiration</figcaption>
+              <img src="../assets/BROCHURE.jpg" alt="Brochure printing inspiration">
+            </figure>
+
+            <p class="marketing-price" id="marketingPrice">Estimated total: ₱40.00</p>
+            <p class="marketing-error" role="alert" hidden></p>
+            <button class="marketing-next" type="button" data-print-next>Continue</button>
+          </div>
+
+          <div class="marketing-step" data-print-step="1" hidden>
+            <h2>Upload your brochure design</h2>
+            <label class="marketing-file" for="marketingFile">Upload a PDF or image
+              <input id="marketingFile" name="file" type="file" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" required>
+            </label>
+            <p class="marketing-file-status" id="marketingFileStatus" aria-live="polite">Use a one-page design for Front page only or a two-page design for Back to back. Your file stays on this device.</p>
+            <div class="marketing-preview" id="marketingPreview" aria-live="polite">
+              <p>Upload a design to preview it here.</p>
+            </div>
+            <label class="print-comments" for="marketingComments">Comments / additional instructions
+              <textarea id="marketingComments" name="comments" rows="3" placeholder="Optional instructions for your print job"></textarea>
+              <small>Optional</small>
+            </label>
+            <p class="marketing-error" role="alert" hidden></p>
+            <button class="marketing-next" type="button" data-print-next>Continue</button>
+          </div>
+
+          <div class="marketing-step" data-print-step="2" hidden>
+            <h2>Review your order</h2>
+            <dl class="marketing-summary">
+              <div><dt>Product</dt><dd>A4 brochure</dd></div>
+              <div><dt>Paper type</dt><dd>C2S</dd></div>
+              <div><dt>Paper size</dt><dd>A4 (210 × 297 mm)</dd></div>
+              <div><dt>Print option</dt><dd id="summaryPrintSides"></dd></div>
+              <div><dt>Quantity</dt><dd id="summaryCopies"></dd></div>
+              <div><dt>Design file</dt><dd id="summaryFile"></dd></div>
+              <div><dt>PDF pages</dt><dd id="summaryPages"></dd></div>
+              <div><dt>Comments</dt><dd id="summaryComments"></dd></div>
+              <div><dt>Estimated price</dt><dd id="summaryPrice"></dd></div>
+            </dl>
+            <p class="marketing-error" role="alert" hidden></p>
+            <p class="marketing-notice">Print Now goes to checkout. Add To Cart saves this design on this device.</p>
+            <div class="marketing-actions">
+              <button class="marketing-submit" type="button" data-buy-now>Print Now</button>
+            </div>
+          </div>
+
+          <div class="marketing-navigation" hidden>
+            <button class="marketing-back" type="button">Back</button>
+            <button class="marketing-submit marketing-add-to-cart" type="button" data-add-to-cart hidden>Add To Cart</button>
+          </div>
+        </form>
+      </section>
     </main>
   </div>
 </body>

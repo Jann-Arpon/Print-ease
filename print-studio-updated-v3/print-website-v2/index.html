@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="page-home">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="styles/home.css">
   <script src="js/common.js" defer></script>
   <script src="js/cart-storage.js" defer></script>
+  <script src="js/merchandise-cart.js" defer></script>
   <script src="js/cart-ui.js" defer></script>
 </head>
 <body class="page-home">
@@ -24,39 +25,92 @@
       </nav>
     </header>
 
-    <main class="home-main home-main--full">
-      <a class="print-portal print-portal--full reveal" href="services.html" aria-label="Start printing: choose a service">
-        <span class="print-portal__grain" aria-hidden="true"></span>
-        <span class="print-portal__topline"><span>ALJ PRINT SERVICES</span><span>COPY · PRINT · MERCHANDISE</span></span>
-        <img class="landing-logo" src="assets/alj-logo.svg" alt="ALJ Copy Print and General Merchandise">
-        <span class="print-portal__bottom"><span class="portal-caption">PRINTING AND COPYING FOR EVERYDAY NEEDS</span><span class="portal-button"><span>START PRINTING</span><span class="portal-button__icon" aria-hidden="true">↗</span></span></span>
-      </a>
-      <a class="home-scroll-hint" href="#merchandise-heading">SCROLL FOR MORE <span aria-hidden="true">↓</span></a>
-    </main>
+    <section class="home-print-section" aria-label="Print services">
+      <main class="home-main home-main--full">
+        <a class="print-portal print-portal--full reveal" href="services.html" aria-label="Start printing: choose a service">
+          <span class="print-portal__grain" aria-hidden="true"></span>
+          <span class="print-portal__topline"><span>ALJ PRINT SERVICES</span><span>COPY · PRINT · MERCHANDISE</span></span>
+          <img class="landing-logo" src="assets/alj-logo.svg" alt="ALJ Copy Print and General Merchandise">
+          <span class="print-portal__bottom"><span class="portal-caption">PRINTING AND COPYING FOR EVERYDAY NEEDS</span><span class="portal-button"><span>START PRINTING</span><span class="portal-button__icon" aria-hidden="true">↗</span></span></span>
+        </a>
+        <a class="home-scroll-hint" href="#merchandise-heading">SCROLL FOR MORE <span aria-hidden="true">↓</span></a>
+      </main>
+    </section>
 
     <section class="merchandise-section" aria-labelledby="merchandise-heading">
       <div class="merchandise-content">
         <h2 id="merchandise-heading">Explore Merchandise</h2>
         <div class="merchandise-grid">
-          <article class="merchandise-item">
-            <div class="merchandise-placeholder" aria-hidden="true"></div>
-            <h3>Merchandise 1</h3>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Eraser Small" data-unit-price="5.00" aria-label="View Eraser Small options">
+              <img class="merchandise-image" src="assets/eraser-small.jpg" alt="">
+            </button>
+            <h3>Eraser Small</h3>
+            <p class="merchandise-price">₱5</p>
           </article>
-          <article class="merchandise-item">
-            <div class="merchandise-placeholder" aria-hidden="true"></div>
-            <h3>Merchandise 2</h3>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Flex Stick Ballpen" data-unit-price="10.00" aria-label="View Flex Stick Ballpen options">
+              <img class="merchandise-image" src="assets/flex-stick-ballpen.jpg" alt="">
+            </button>
+            <h3>Flex Stick Ballpen</h3>
+            <p class="merchandise-price">₱10</p>
           </article>
-          <article class="merchandise-item">
-            <div class="merchandise-placeholder" aria-hidden="true"></div>
-            <h3>Merchandise 3</h3>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Mongol 2 Pencil" data-unit-price="15.00" aria-label="View Mongol 2 Pencil options">
+              <img class="merchandise-image" src="assets/mongol-2-pencil.jpg" alt="">
+            </button>
+            <h3>Mongol 2 Pencil</h3>
+            <p class="merchandise-price">₱15</p>
           </article>
-          <article class="merchandise-item">
-            <div class="merchandise-placeholder" aria-hidden="true"></div>
-            <h3>Merchandise 4</h3>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Envelope Small" data-unit-price="5.00" aria-label="View Envelope Small options">
+              <img class="merchandise-image" src="assets/envelope-small.png" alt="">
+            </button>
+            <h3>Envelope Small</h3>
+            <p class="merchandise-price">₱5</p>
+          </article>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Envelope Long" data-unit-price="10.00" aria-label="View Envelope Long options">
+              <img class="merchandise-image" src="assets/envelope-long.png" alt="">
+            </button>
+            <h3>Envelope Long</h3>
+            <p class="merchandise-price">₱10</p>
+          </article>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Folder Short" data-unit-price="10.00" aria-label="View Folder Short options">
+              <img class="merchandise-image" src="assets/folder-short.png" alt="">
+            </button>
+            <h3>Folder Short</h3>
+            <p class="merchandise-price">₱10</p>
+          </article>
+          <article class="merchandise-item reveal">
+            <button class="merchandise-image-button" type="button" data-merchandise-select data-product-name="Folder Long" data-unit-price="15.00" aria-label="View Folder Long options">
+              <img class="merchandise-image" src="assets/folder-long.png" alt="">
+            </button>
+            <h3>Folder Long</h3>
+            <p class="merchandise-price">₱15</p>
           </article>
         </div>
       </div>
     </section>
+
+    <dialog class="merchandise-dialog" data-merchandise-dialog aria-labelledby="merchandise-dialog-title">
+      <section class="merchandise-dialog-panel">
+        <button class="merchandise-dialog-close" type="button" data-merchandise-close aria-label="Close">×</button>
+        <img class="merchandise-dialog-image" data-merchandise-image alt="">
+        <h2 id="merchandise-dialog-title" data-merchandise-title></h2>
+        <p class="merchandise-dialog-unit-price" data-merchandise-unit-price></p>
+        <label class="merchandise-quantity-label">Quantity
+          <input class="merchandise-quantity" data-merchandise-quantity type="number" min="1" max="100" step="1" value="1" inputmode="numeric">
+        </label>
+        <p class="merchandise-subtotal" data-merchandise-subtotal aria-live="polite"></p>
+        <p class="merchandise-dialog-status" data-merchandise-status role="status" aria-live="polite"></p>
+        <div class="merchandise-dialog-actions">
+          <button class="merchandise-add-button" type="button" data-merchandise-add>Add to cart</button>
+          <button class="merchandise-buy-button" type="button" data-merchandise-buy-now>Buy now</button>
+        </div>
+      </section>
+    </dialog>
 
     <footer class="site-footer">
       <span>© <span data-year></span> ALJ PRINT SERVICES</span>

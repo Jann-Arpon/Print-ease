@@ -1,7 +1,23 @@
 import { OrderError } from './order-errors.js';
 
 const maxOrderItems = 10;
-const allowedForms = new Set(['paperOrderForm', 'tarpOrderForm', 'tshirtOrderForm', 'mugOrderForm']);
+const retailMerchandiseNames = new Set([
+  'Eraser Small',
+  'Flex Stick Ballpen',
+  'Mongol 2 Pencil',
+  'Envelope Small',
+  'Envelope Long',
+  'Folder Short',
+  'Folder Long'
+]);
+const merchandiseFormId = 'merchandiseOrderForm';
+const allowedForms = new Set([
+  'paperOrderForm',
+  'tarpOrderForm',
+  'tshirtOrderForm',
+  'mugOrderForm',
+  merchandiseFormId
+]);
 const allowedPaymentMethods = new Set(['GCash']);
 const fileTypesByForm = {
   paperOrderForm: new Set(['application/pdf']),
@@ -239,6 +255,40 @@ const prepareMugItem = async (database, options, summary, file) => {
   };
 };
 
+const prepareRetailMerchandiseItem = async (database, options) => {
+  const productName = options.productName;
+  if (!retailMerchandiseNames.has(productName)) {
+    throw new OrderError('That merchandise item is not currently supported.');
+  }
+  const quantity = parsePositiveInteger(options.quantity, 'Quantity', 100);
+  const product = await database.collection('Merchandise').findOne({
+    ProductName: productName,
+    AvailabilityStatus: 'Available'
+  });
+  if (!product) {
+    throw new OrderError('That merchandise item is not currently available.');
+  }
+
+  const unitPriceCents = decimalToCents(product.BasePrice);
+  const subtotalCents = unitPriceCents * quantity;
+  return {
+    itemType: 'Merchandise',
+    printOptionId: null,
+    merchandiseId: product._id,
+    productName,
+    quantity,
+    unitPriceCents,
+    subtotalCents,
+    options: { merchandiseKind: 'Retail', productName, quantity: String(quantity) },
+    summary: [
+      { label: 'Quantity', value: String(quantity) },
+      { label: 'Price per item', value: `₱${(unitPriceCents / 100).toFixed(2)}` },
+      { label: 'Subtotal', value: `₱${(subtotalCents / 100).toFixed(2)}` }
+    ],
+    file: null
+  };
+};
+
 export const prepareOrderDraft = async (database, checkout, files) => {
   if (!checkout || typeof checkout !== 'object' || Array.isArray(checkout)) {
     throw new OrderError('Checkout details are invalid.');
@@ -254,40 +304,44 @@ export const prepareOrderDraft = async (database, checkout, files) => {
   if (!Array.isArray(checkout.items) || checkout.items.length < 1 || checkout.items.length > maxOrderItems) {
     throw new OrderError(`A checkout must contain between 1 and ${maxOrderItems} items.`);
   }
-  if (!Array.isArray(files) || files.length !== checkout.items.length) {
-    throw new OrderError('Each cart item must include its design file.');
+  if (checkout.items.some(item => !item || !allowedForms.has(item.formId))) {
+    throw new OrderError('A cart item is not currently supported for online checkout.');
+  }
+  const itemsRequiringFiles = checkout.items.filter(item => item.formId !== merchandiseFormId).length;
+  if (!Array.isArray(files) || files.length !== itemsRequiringFiles) {
+    throw new OrderError('Each cart item must include its design file where required.');
   }
 
   let totalCents = 0;
+  let fileIndex = 0;
   const items = [];
-  for (let index = 0; index < checkout.items.length; index += 1) {
-    const item = checkout.items[index];
-    if (!item || !allowedForms.has(item.formId)) {
-      throw new OrderError('A cart item is not currently supported for online checkout.');
-    }
-    const file = files[index];
-    if (!fileTypesByForm[item.formId].has(file.mimetype)) {
-      throw new OrderError('One of the design files has the wrong file type for its print service.');
-    }
-
+  for (const item of checkout.items) {
     const options = normalizeOptions(item.options);
-    const summary = normalizeSummary(item.summary);
     let preparedItem;
-    switch (item.formId) {
-      case 'paperOrderForm':
-        preparedItem = await preparePaperItem(database, item, options, summary, file);
-        break;
-      case 'tarpOrderForm':
-        preparedItem = await prepareTarpItem(database, options, summary, file);
-        break;
-      case 'tshirtOrderForm':
-        preparedItem = await prepareTshirtItem(database, options, summary, file);
-        break;
-      case 'mugOrderForm':
-        preparedItem = await prepareMugItem(database, options, summary, file);
-        break;
-      default:
-        throw new OrderError('A cart item is not currently supported for online checkout.');
+    if (item.formId === merchandiseFormId) {
+      preparedItem = await prepareRetailMerchandiseItem(database, options);
+    } else {
+      const file = files[fileIndex++];
+      if (!fileTypesByForm[item.formId].has(file.mimetype)) {
+        throw new OrderError('One of the design files has the wrong file type for its print service.');
+      }
+      const summary = normalizeSummary(item.summary);
+      switch (item.formId) {
+        case 'paperOrderForm':
+          preparedItem = await preparePaperItem(database, item, options, summary, file);
+          break;
+        case 'tarpOrderForm':
+          preparedItem = await prepareTarpItem(database, options, summary, file);
+          break;
+        case 'tshirtOrderForm':
+          preparedItem = await prepareTshirtItem(database, options, summary, file);
+          break;
+        case 'mugOrderForm':
+          preparedItem = await prepareMugItem(database, options, summary, file);
+          break;
+        default:
+          throw new OrderError('A cart item is not currently supported for online checkout.');
+      }
     }
     totalCents += preparedItem.subtotalCents;
     if (!Number.isSafeInteger(totalCents)) {
