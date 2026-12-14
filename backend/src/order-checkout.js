@@ -13,6 +13,10 @@ const retailMerchandiseNames = new Set([
 const merchandiseFormId = 'merchandiseOrderForm';
 const allowedForms = new Set([
   'paperOrderForm',
+  'pictureOrderForm',
+  'stickerOrderForm',
+  'flyerOrderForm',
+  'brochureOrderForm',
   'tarpOrderForm',
   'tshirtOrderForm',
   'mugOrderForm',
@@ -21,6 +25,10 @@ const allowedForms = new Set([
 const allowedPaymentMethods = new Set(['GCash']);
 const fileTypesByForm = {
   paperOrderForm: new Set(['application/pdf']),
+  pictureOrderForm: new Set(['image/png', 'image/jpeg']),
+  stickerOrderForm: new Set(['application/pdf', 'image/png', 'image/jpeg']),
+  flyerOrderForm: new Set(['application/pdf', 'image/png', 'image/jpeg']),
+  brochureOrderForm: new Set(['application/pdf', 'image/png', 'image/jpeg']),
   tarpOrderForm: new Set(['image/png', 'image/jpeg']),
   tshirtOrderForm: new Set(['image/png', 'image/jpeg']),
   mugOrderForm: new Set(['image/png', 'image/jpeg'])
@@ -156,6 +164,151 @@ const preparePaperItem = async (database, item, options, summary, file) => {
     unitPriceCents,
     subtotalCents: unitPriceCents * quantity,
     options: { ...options, pdfPageCount },
+    summary,
+    file
+  };
+};
+
+const getUploadedPageCount = (item, summary, file, maximum) => (
+  file.mimetype === 'application/pdf'
+    ? parsePositiveInteger(
+      item.pdfPageCount ?? summaryValue(summary, 'PDF pages'),
+      'PDF page count',
+      maximum
+    )
+    : 1
+);
+
+const findPrintOption = async (database, paperType) => {
+  const printOption = await database.collection('PrintOption').findOne({
+    PaperSize: 'A4',
+    PaperType: paperType,
+    ColorMode: 'Colored'
+  });
+  if (!printOption) {
+    throw new OrderError('That print option is not currently available.', 503);
+  }
+  return printOption;
+};
+
+const preparePictureItem = async (database, options, summary, file) => {
+  if (options.paperType !== 'photo'
+    || !['1x1', '2x2', 'mixed'].includes(options.pictureLayout)) {
+    throw new OrderError('The selected picture printing options are invalid.');
+  }
+  const printOption = await findPrintOption(database, 'Photopaper');
+  const unitPriceCents = decimalToCents(printOption.Price);
+  return {
+    itemType: 'Printing',
+    printOptionId: printOption._id,
+    merchandiseId: null,
+    productName: 'Picture printing',
+    quantity: 1,
+    unitPriceCents,
+    subtotalCents: unitPriceCents,
+    options: {
+      ...options,
+      paperType: 'photo',
+      paperSize: 'A4',
+      copies: '1',
+      pdfPageCount: '1'
+    },
+    summary,
+    file
+  };
+};
+
+const prepareStickerItem = async (database, item, options, summary, file) => {
+  if (options.paperType !== 'sticker'
+    || typeof options.paperSize !== 'string'
+    || !/^A4\b/.test(options.paperSize)) {
+    throw new OrderError('The selected sticker printing options are invalid.');
+  }
+  const copies = parsePositiveInteger(options.copies, 'Copies', 1000);
+  const pdfPageCount = getUploadedPageCount(item, summary, file, 10000);
+  const quantity = copies * pdfPageCount;
+  if (!Number.isSafeInteger(quantity) || quantity > 10000) {
+    throw new OrderError('The sticker order cannot exceed 10,000 sheets.');
+  }
+
+  const printOption = await findPrintOption(database, 'Sticker');
+  const unitPriceCents = decimalToCents(printOption.Price);
+  return {
+    itemType: 'Printing',
+    printOptionId: printOption._id,
+    merchandiseId: null,
+    productName: 'Sticker printing',
+    quantity,
+    unitPriceCents,
+    subtotalCents: unitPriceCents * quantity,
+    options: {
+      ...options,
+      paperType: 'sticker',
+      paperSize: 'A4',
+      copies: String(copies),
+      pdfPageCount: String(pdfPageCount)
+    },
+    summary,
+    file
+  };
+};
+
+const marketingProductNames = {
+  flyer: {
+    'Front page only': 'Custom Flyer - One-sided',
+    'Back to back': 'Custom Flyer - Back-to-back'
+  },
+  brochure: {
+    'Front page only': 'Brochure - One-sided',
+    'Back to back': 'Brochure - Back-to-back'
+  }
+};
+
+const prepareMarketingPrintItem = async (database, item, options, summary, file) => {
+  const serviceType = item.formId === 'flyerOrderForm' ? 'flyer' : 'brochure';
+  const productName = marketingProductNames[serviceType][options.printSides];
+  if (!productName
+    || options.paperType !== 'c2s'
+    || typeof options.paperSize !== 'string'
+    || !/^A4\b/.test(options.paperSize)) {
+    throw new OrderError('The selected flyer or brochure options are invalid.');
+  }
+
+  const copies = parsePositiveInteger(options.copies, 'Copies', 1000);
+  const pdfPageCount = getUploadedPageCount(item, summary, file, 2);
+  const expectedPageCount = options.printSides === 'Back to back' ? 2 : 1;
+  if (pdfPageCount !== expectedPageCount
+    || (options.printSides === 'Back to back' && file.mimetype !== 'application/pdf')) {
+    throw new OrderError(options.printSides === 'Back to back'
+      ? 'Back to back printing requires a two-page PDF design.'
+      : 'Front page only requires a one-page design.');
+  }
+
+  const product = await database.collection('Merchandise').findOne({
+    ProductName: productName,
+    AvailabilityStatus: 'Available'
+  });
+  if (!product) {
+    throw new OrderError('That flyer or brochure option is not currently available.', 503);
+  }
+
+  const unitPriceCents = decimalToCents(product.BasePrice);
+  return {
+    itemType: 'Merchandise',
+    printOptionId: null,
+    merchandiseId: product._id,
+    productName: `${serviceType === 'flyer' ? 'Flyer' : 'Brochure'} printing`,
+    quantity: copies,
+    unitPriceCents,
+    subtotalCents: unitPriceCents * copies,
+    options: {
+      ...options,
+      customPrintService: serviceType,
+      paperType: 'c2s',
+      paperSize: 'A4',
+      copies: String(copies),
+      pdfPageCount: String(pdfPageCount)
+    },
     summary,
     file
   };
@@ -329,6 +482,16 @@ export const prepareOrderDraft = async (database, checkout, files) => {
       switch (item.formId) {
         case 'paperOrderForm':
           preparedItem = await preparePaperItem(database, item, options, summary, file);
+          break;
+        case 'pictureOrderForm':
+          preparedItem = await preparePictureItem(database, options, summary, file);
+          break;
+        case 'stickerOrderForm':
+          preparedItem = await prepareStickerItem(database, item, options, summary, file);
+          break;
+        case 'flyerOrderForm':
+        case 'brochureOrderForm':
+          preparedItem = await prepareMarketingPrintItem(database, item, options, summary, file);
           break;
         case 'tarpOrderForm':
           preparedItem = await prepareTarpItem(database, options, summary, file);

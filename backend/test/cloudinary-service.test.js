@@ -38,6 +38,38 @@ test('PDF uploads include a PDF extension in the Cloudinary public ID', async ()
   }
 });
 
+test('image uploads use Cloudinary image storage', async () => {
+  const originalUploadStream = cloudinary.uploader.upload_stream;
+  let uploadOptions;
+  cloudinary.uploader.upload_stream = (options, callback) => {
+    uploadOptions = options;
+    return {
+      end() {
+        callback(null, {
+          secure_url: 'https://res.cloudinary.com/example/image/upload/orders/test/item-1',
+          public_id: options.public_id,
+          resource_type: options.resource_type,
+          type: options.type
+        });
+      }
+    };
+  };
+
+  try {
+    await uploadOrderFile({
+      mimetype: 'image/png',
+      buffer: Buffer.from([137, 80, 78, 71])
+    }, 'test', 0);
+
+    assert.equal(uploadOptions.resource_type, 'image');
+    assert.equal(uploadOptions.type, 'upload');
+    assert.equal(uploadOptions.folder, 'printease/orders');
+    assert.equal(uploadOptions.public_id, 'test/item-1');
+  } finally {
+    cloudinary.uploader.upload_stream = originalUploadStream;
+  }
+});
+
 test('admin PDF downloads use expiring signed Cloudinary links', () => {
   const originalPrivateDownloadUrl = cloudinary.utils.private_download_url;
   let downloadArguments;

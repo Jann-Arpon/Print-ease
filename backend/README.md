@@ -18,8 +18,9 @@ and staff can review new orders.
    from `.env` after the command succeeds. To add another admin, set new
    values and run the command again.
 5. Add your Cloudinary cloud name, API key, and API secret to `.env`.
-6. Run `npm run seed:catalog` to add the custom tarpaulin and standard mug
-   prices to the `Merchandise` collection.
+6. Run `npm run seed:catalog` to add print and retail catalog entries. Missing
+   retail inventory records start at zero stock; set their actual quantities in
+   the admin Inventory tab before starting production for those items.
 7. Run `npm run dev` and open `http://localhost:3000/cart.html` or
    `http://localhost:3000/login.html`.
 
@@ -38,9 +39,9 @@ Configure MongoDB Atlas network access so the Render service can connect.
 
 After deployment, create an admin account once against the same MongoDB
 database with `npm run admin:create`, providing `ADMIN_USERNAME` and
-`ADMIN_PASSWORD` temporarily. Run `npm run seed:catalog` once as well if custom
-tarpaulin or standard mug orders will be offered. These commands can be run from
-the backend directory using the production database credentials; remove the
+`ADMIN_PASSWORD` temporarily. Run `npm run seed:catalog` once as well to add
+the print and retail catalog entries. These commands can be run from the
+backend directory using the production database credentials; remove the
 temporary admin credentials afterward. Checkout requires both Cloudinary and an
 active admin account.
 
@@ -80,7 +81,12 @@ The separate Ink tab reads and updates four CMYK stock items from the same
 each in category `Ink`. Starting production deducts paper sheets, T-shirt
 blanks, standard blank mugs, tarp square footage, and 1 mL of each ink color per
 printed sheet/item (4 mL total) in the same transaction as the status change.
-Tarp square-foot deductions are rounded up to whole units. Mug checkout uses
+Picture orders use `Photopaper - A4` in category `Paper`; sticker orders use
+`Sticker Paper - A4` in category `Sticker Paper`; flyers and brochures use
+`C2S Paper - A4` in category `Paper`. Back-to-back flyers and brochures deduct
+ink for both sides. Retail merchandise uses its `InventoryID` link to deduct
+the matching stationery stock. Tarp square-foot deductions are rounded up to
+whole units. Mug checkout uses
 the standard 8 × 3.5 in product at the catalog price and requires
 `Blank Mug - Standard` in category `Mug` for production.
 Inventory uses these exact ink names, the paper names in the catalog, the
@@ -88,9 +94,12 @@ Inventory uses these exact ink names, the paper names in the catalog, the
 `Tarpaulin Material (sq ft)` / `Tarpaulin`. Missing, duplicate, or insufficient
 stock blocks production and reports the affected item. Enter each color's
 actual amount in millilitres before starting production.
-PDF designs are stored as authenticated Cloudinary assets. The admin order
-panel opens them through a session-protected route that issues a short-lived
-signed download URL; do not change these customer files to public delivery.
+PDF designs are stored as authenticated Cloudinary assets; image designs are
+stored in Cloudinary as well. The admin order panel opens PDFs through a
+session-protected route that issues a short-lived signed download URL; do not
+change PDF customer files to public delivery. New retail inventory records
+created by `npm run seed:catalog` start at zero so staff can enter verified
+stock counts rather than assuming quantities.
 Rejecting a pending order uses the existing `Cancelled` database status with
 rejection metadata, and appears as `Rejected` in the admin panel. This avoids
 requiring extra MongoDB validator privileges. Permanently deleting an order removes its database records,
@@ -102,9 +111,11 @@ The local session secret is generated at startup if `SESSION_SECRET` is blank,
 which signs out admins after a server restart. Set a stable random secret in
 production and serve the app over HTTPS.
 
-On paper, tarp, T-shirt, and mug order pages, `Print Now` opens direct checkout
-for that single design; `Add To Cart` keeps the multi-item cart flow. Both
-create orders for staff review. The checkout's QR button displays the provided
+On paper, picture, sticker, flyer, brochure, tarp, T-shirt, and mug order pages,
+`Print Now` opens direct checkout for that single design; `Add To Cart` keeps
+the multi-item cart flow. Uploaded designs are sent to Cloudinary when an order
+is submitted. Both flows create orders for staff review. The checkout's QR
+button displays the provided
 InstaPay QR code; the order is recorded as `GCash` / `Unpaid` because the site
 cannot verify payments until an API is integrated. The QR overlay's `Done`
 button only closes the overlay and does not confirm or mark a payment as paid.

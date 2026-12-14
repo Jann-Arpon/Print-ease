@@ -57,6 +57,16 @@ const createDatabase = ({
   paperPrice = '2.00',
   tarpPrice = '15.00',
   mugPrice = '200.00',
+  printOptionPrices = {
+    Photopaper: '40.00',
+    Sticker: '40.00'
+  },
+  marketingPrices = {
+    'Custom Flyer - One-sided': '40.00',
+    'Custom Flyer - Back-to-back': '80.00',
+    'Brochure - One-sided': '40.00',
+    'Brochure - Back-to-back': '80.00'
+  },
   retailPrices = {
     'Eraser Small': '5.00',
     'Flex Stick Ballpen': '10.00',
@@ -73,7 +83,16 @@ const createDatabase = ({
         if (name === 'PrintOption') {
           return {
             _id: new ObjectId(),
-            Price: Decimal128.fromString(paperPrice)
+            Price: Decimal128.fromString(
+              printOptionPrices[query.PaperType] || paperPrice
+            )
+          };
+        }
+        if (name === 'Merchandise' && marketingPrices[query.ProductName]) {
+          return {
+            _id: new ObjectId(),
+            BasePrice: Decimal128.fromString(marketingPrices[query.ProductName]),
+            AvailabilityStatus: 'Available'
           };
         }
         if (name === 'Merchandise' && query.ProductName === 'Custom Tarpaulin (per sq. ft.)') {
@@ -115,6 +134,139 @@ test('paper checkout prices from the database catalog, not the client summary', 
   assert.equal(draft.items[0].subtotalCents, 1200);
   assert.equal(draft.totalCents, 1200);
   assert.equal(draft.paymentMethod, 'GCash');
+});
+
+test('picture printing uses the A4 photo-paper database price and keeps the selected layout', async () => {
+  const pictureFile = {
+    mimetype: 'image/jpeg',
+    originalname: 'picture.jpg',
+    size: 2048
+  };
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [{
+      formId: 'pictureOrderForm',
+      options: {
+        paperType: 'photo',
+        pictureLayout: 'mixed',
+        comments: 'Crop carefully'
+      },
+      summary: [
+        { label: 'Photo layout', value: '5 large and 4 small prints' },
+        { label: 'Estimated price', value: '₱0.01' }
+      ]
+    }]
+  }), [pictureFile]);
+
+  assert.equal(draft.items[0].itemType, 'Printing');
+  assert.equal(draft.items[0].productName, 'Picture printing');
+  assert.equal(draft.items[0].quantity, 1);
+  assert.equal(draft.items[0].unitPriceCents, 4000);
+  assert.equal(draft.items[0].options.paperType, 'photo');
+  assert.equal(draft.items[0].options.pictureLayout, 'mixed');
+  assert.equal(draft.items[0].file, pictureFile);
+});
+
+test('sticker checkout prices every uploaded PDF sheet from the database', async () => {
+  const stickerFile = {
+    mimetype: 'application/pdf',
+    originalname: 'stickers.pdf',
+    size: 2048
+  };
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [{
+      formId: 'stickerOrderForm',
+      pdfPageCount: 2,
+      options: {
+        paperType: 'sticker',
+        paperSize: 'A4 (210 × 297 mm)',
+        copies: '3',
+        comments: ''
+      },
+      summary: [{ label: 'PDF pages', value: '2' }]
+    }]
+  }), [stickerFile]);
+
+  assert.equal(draft.items[0].itemType, 'Printing');
+  assert.equal(draft.items[0].quantity, 6);
+  assert.equal(draft.items[0].unitPriceCents, 4000);
+  assert.equal(draft.items[0].subtotalCents, 24000);
+  assert.equal(draft.items[0].options.paperType, 'sticker');
+  assert.equal(draft.items[0].options.pdfPageCount, '2');
+  assert.equal(draft.items[0].file, stickerFile);
+});
+
+test('flyer and brochure checkout persist uploaded designs and use their database variants', async () => {
+  const flyerFile = {
+    mimetype: 'image/png',
+    originalname: 'flyer.png',
+    size: 2048
+  };
+  const brochureFile = {
+    mimetype: 'application/pdf',
+    originalname: 'brochure.pdf',
+    size: 2048
+  };
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [
+      {
+        formId: 'flyerOrderForm',
+        options: {
+          paperType: 'c2s',
+          paperSize: 'A4 (210 × 297 mm)',
+          printSides: 'Front page only',
+          copies: '2',
+          comments: ''
+        },
+        summary: [{ label: 'PDF pages', value: '1' }]
+      },
+      {
+        formId: 'brochureOrderForm',
+        pdfPageCount: 2,
+        options: {
+          paperType: 'c2s',
+          paperSize: 'A4 (210 × 297 mm)',
+          printSides: 'Back to back',
+          copies: '3',
+          comments: ''
+        },
+        summary: [{ label: 'PDF pages', value: '2' }]
+      }
+    ]
+  }), [flyerFile, brochureFile]);
+
+  assert.equal(draft.items[0].productName, 'Flyer printing');
+  assert.equal(draft.items[0].merchandiseId instanceof ObjectId, true);
+  assert.equal(draft.items[0].quantity, 2);
+  assert.equal(draft.items[0].unitPriceCents, 4000);
+  assert.equal(draft.items[0].subtotalCents, 8000);
+  assert.equal(draft.items[0].options.customPrintService, 'flyer');
+  assert.equal(draft.items[0].file, flyerFile);
+  assert.equal(draft.items[1].productName, 'Brochure printing');
+  assert.equal(draft.items[1].quantity, 3);
+  assert.equal(draft.items[1].unitPriceCents, 8000);
+  assert.equal(draft.items[1].subtotalCents, 24000);
+  assert.equal(draft.items[1].options.customPrintService, 'brochure');
+  assert.equal(draft.items[1].file, brochureFile);
+  assert.equal(draft.totalCents, 32000);
+});
+
+test('marketing print checkout rejects page counts that do not match the print sides', async () => {
+  await assert.rejects(
+    prepareOrderDraft(createDatabase(), checkout({
+      items: [{
+        formId: 'flyerOrderForm',
+        pdfPageCount: 1,
+        options: {
+          paperType: 'c2s',
+          paperSize: 'A4',
+          printSides: 'Back to back',
+          copies: '1'
+        },
+        summary: [{ label: 'PDF pages', value: '1' }]
+      }]
+    }), [pdfFile]),
+    /Back to back printing requires a two-page PDF/
+  );
 });
 
 test('checkout defaults to online payment and rejects in-person or unknown methods', async () => {
@@ -693,6 +845,52 @@ test('saved order summaries describe a few items without exposing order details'
   }]);
 });
 
+test('saved tracking summaries name picture, sticker, flyer, and brochure orders', async () => {
+  const tokens = ['a1', 'b2', 'c3', 'd4'].map(prefix => prefix.repeat(32));
+  const orders = tokens.map((token, index) => ({
+    _id: new ObjectId(),
+    TrackingTokenHash: createHash('sha256').update(token).digest('hex'),
+    index
+  }));
+  const products = [
+    { ProductName: 'Picture printing', Quantity: 1 },
+    { ProductName: 'Sticker printing', Quantity: 3 },
+    { ProductName: 'Flyer printing', Quantity: 2 },
+    { ProductName: 'Brochure printing', Quantity: 2 }
+  ];
+  const database = {
+    collection(name) {
+      if (name === 'Orders') {
+        return {
+          find() {
+            return { async toArray() { return orders; } };
+          }
+        };
+      }
+      assert.equal(name, 'OrderItem');
+      return {
+        find() {
+          return {
+            async toArray() {
+              return products.map((product, index) => ({
+                ...product,
+                OrderID: orders[index]._id
+              }));
+            }
+          };
+        }
+      };
+    }
+  };
+
+  assert.deepEqual(await getOrderTrackingSummaries(database, tokens), [
+    { trackingToken: tokens[0], description: '1 photo paper sheet' },
+    { trackingToken: tokens[1], description: '3 sticker sheets' },
+    { trackingToken: tokens[2], description: '2 custom flyers' },
+    { trackingToken: tokens[3], description: '2 brochures' }
+  ]);
+});
+
 test('accepting a pending order adds it to the queue exactly once', async () => {
   const orderId = new ObjectId();
   const adminId = new ObjectId();
@@ -772,12 +970,6 @@ test('accepting a pending order adds it to the queue exactly once', async () => 
 test('production status advances in order and updates the queue entry', async () => {
   const orderId = new ObjectId();
   const orderItems = [
-    {
-      ItemType: 'Merchandise',
-      Quantity: 2,
-      Options: { merchandiseKind: 'Retail' },
-      ProductName: 'Folder Long'
-    },
     {
       Quantity: 4,
       Options: {
@@ -964,6 +1156,189 @@ test('production status advances in order and updates the queue entry', async ()
     stockItems.map(item => item.QuantityInStock),
     [6, 8, 6, 8, 0, 0, 0, 0]
   );
+});
+
+test('production deducts sticker, photo, marketing, and linked retail inventory', async () => {
+  const orderId = new ObjectId();
+  const retailMerchandiseId = new ObjectId();
+  const retailInventoryId = new ObjectId();
+  const orderItems = [
+    {
+      ItemType: 'Printing',
+      Quantity: 3,
+      Options: { paperType: 'sticker', paperSize: 'A4' },
+      ProductName: 'Sticker printing'
+    },
+    {
+      ItemType: 'Printing',
+      Quantity: 1,
+      Options: { paperType: 'photo', paperSize: 'A4' },
+      ProductName: 'Picture printing'
+    },
+    {
+      ItemType: 'Merchandise',
+      Quantity: 2,
+      Options: {
+        customPrintService: 'flyer',
+        paperType: 'c2s',
+        paperSize: 'A4',
+        printSides: 'Front page only'
+      },
+      ProductName: 'Flyer printing'
+    },
+    {
+      ItemType: 'Merchandise',
+      Quantity: 2,
+      Options: {
+        customPrintService: 'brochure',
+        paperType: 'c2s',
+        paperSize: 'A4',
+        printSides: 'Back to back'
+      },
+      ProductName: 'Brochure printing'
+    },
+    {
+      ItemType: 'Merchandise',
+      MerchandiseID: retailMerchandiseId,
+      Quantity: 3,
+      Options: { merchandiseKind: 'Retail' },
+      ProductName: 'Mongol 2 Pencil'
+    }
+  ];
+  const stockItems = [
+    {
+      _id: new ObjectId(),
+      ItemName: 'Sticker Paper - A4',
+      ItemCategory: 'Sticker Paper',
+      QuantityInStock: 10
+    },
+    {
+      _id: new ObjectId(),
+      ItemName: 'Photopaper - A4',
+      ItemCategory: 'Paper',
+      QuantityInStock: 10
+    },
+    {
+      _id: new ObjectId(),
+      ItemName: 'C2S Paper - A4',
+      ItemCategory: 'Paper',
+      QuantityInStock: 10
+    },
+    {
+      _id: retailInventoryId,
+      ItemName: 'Mongol 2 Pencil',
+      ItemCategory: 'Stationery',
+      QuantityInStock: 100
+    },
+    ...inkStockItems({ Black: 20, Cyan: 20, Magenta: 20, Yellow: 20 })
+  ];
+  const state = {
+    order: { _id: orderId, OrderStatus: 'Queued' },
+    queue: { OrderID: orderId, QueueStatus: 'Waiting' }
+  };
+  const stockUpdates = [];
+  const database = {
+    collection(name) {
+      if (name === 'Orders') {
+        return {
+          async findOne(filter) {
+            return filter.OrderStatus
+              ? state.order.OrderStatus === filter.OrderStatus ? state.order : null
+              : state.order;
+          },
+          async updateOne(filter, update) {
+            if (state.order.OrderStatus !== filter.OrderStatus) {
+              return { matchedCount: 0, modifiedCount: 0 };
+            }
+            Object.assign(state.order, update.$set);
+            return { matchedCount: 1, modifiedCount: 1 };
+          }
+        };
+      }
+      if (name === 'OrderItem') {
+        return {
+          find() {
+            return { async toArray() { return orderItems; } };
+          }
+        };
+      }
+      if (name === 'Merchandise') {
+        return {
+          async findOne(filter) {
+            assert.ok(filter._id.equals(retailMerchandiseId));
+            return {
+              ProductName: 'Mongol 2 Pencil',
+              InventoryID: retailInventoryId
+            };
+          }
+        };
+      }
+      if (name === 'InventoryItem') {
+        return {
+          async findOne(filter) {
+            return stockItems.find(item => item._id.equals(filter._id)) || null;
+          },
+          find(filter) {
+            return {
+              async toArray() {
+                return stockItems.filter(item => (
+                  filter._id
+                    ? item._id.equals(filter._id)
+                    : item.ItemName === filter.ItemName
+                      && item.ItemCategory === filter.ItemCategory
+                ));
+              }
+            };
+          },
+          async updateOne(filter, update) {
+            const item = stockItems.find(candidate => candidate._id.equals(filter._id));
+            const required = Number(filter.QuantityInStock.$gte.toString());
+            if (!item || item.QuantityInStock < required) {
+              return { matchedCount: 0 };
+            }
+            stockUpdates.push({ itemName: item.ItemName, amount: update.$inc.QuantityInStock });
+            item.QuantityInStock += Number(update.$inc.QuantityInStock.toString());
+            return { matchedCount: 1 };
+          }
+        };
+      }
+      if (name === 'Queue') {
+        return {
+          async updateOne() {
+            return { matchedCount: 1, modifiedCount: 1 };
+          }
+        };
+      }
+      throw new Error(`Unexpected collection: ${name}`);
+    }
+  };
+  const client = {
+    startSession() {
+      return {
+        async withTransaction(operation) {
+          await operation();
+        },
+        async endSession() {}
+      };
+    }
+  };
+
+  await advanceProductionOrder({
+    client,
+    database,
+    orderId,
+    nextStatus: 'Processing',
+    adminUsername: 'admin'
+  });
+
+  const updatesByName = new Map(stockUpdates.map(update => [update.itemName, update.amount]));
+  assert.equal(updatesByName.get('Sticker Paper - A4'), -3);
+  assert.equal(updatesByName.get('Photopaper - A4'), -1);
+  assert.equal(updatesByName.get('C2S Paper - A4'), -4);
+  assert.equal(updatesByName.get('Mongol 2 Pencil'), -3);
+  for (const color of ['Black', 'Cyan', 'Magenta', 'Yellow']) {
+    assert.equal(updatesByName.get(`${color} Ink (mL)`), -10);
+  }
 });
 
 test('production cannot start when required stock is missing or insufficient', async () => {

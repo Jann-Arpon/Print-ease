@@ -8,7 +8,8 @@ const paperStockNames = {
   plain: 'Plain Paper',
   photo: 'Photopaper',
   vellum: 'Vellum Paper',
-  c2s: 'C2S Paper'
+  c2s: 'C2S Paper',
+  sticker: 'Sticker Paper'
 };
 const shirtStockNames = {
   'Cotton dry': 'Cotton',
@@ -34,6 +35,18 @@ const summarizeOrderItem = item => {
       return `${pageCount}-page document${copyCount}`;
     }
     return `${quantity} printed pages`;
+  }
+  if (item.ProductName === 'Picture printing') {
+    return '1 photo paper sheet';
+  }
+  if (item.ProductName === 'Sticker printing') {
+    return `${quantity} sticker ${quantity === 1 ? 'sheet' : 'sheets'}`;
+  }
+  if (item.ProductName === 'Flyer printing') {
+    return `${quantity} custom ${quantity === 1 ? 'flyer' : 'flyers'}`;
+  }
+  if (item.ProductName === 'Brochure printing') {
+    return `${quantity} ${quantity === 1 ? 'brochure' : 'brochures'}`;
   }
   if (item.ProductName === 'Mug printing') {
     return `${quantity} ${quantity === 1 ? 'mug' : 'mugs'}`;
@@ -95,12 +108,23 @@ const toStockNumber = (value, itemName) => {
   return number;
 };
 
-const addInventoryRequirement = (requirements, itemName, itemCategory, unit, quantity) => {
+const addInventoryRequirement = (
+  requirements,
+  itemName,
+  itemCategory,
+  unit,
+  quantity,
+  inventoryItemId = null
+) => {
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     throw new OrderError(`The required stock for "${itemName}" is invalid.`, 409);
   }
   const existing = requirements.get(itemName);
   if (existing && existing.itemCategory !== itemCategory) {
+    throw new OrderError(`The inventory mapping for "${itemName}" is ambiguous.`, 409);
+  }
+  if (existing?.inventoryItemId && inventoryItemId
+    && !existing.inventoryItemId.equals(inventoryItemId)) {
     throw new OrderError(`The inventory mapping for "${itemName}" is ambiguous.`, 409);
   }
   const combinedQuantity = (existing?.quantity || 0) + quantity;
@@ -111,7 +135,8 @@ const addInventoryRequirement = (requirements, itemName, itemCategory, unit, qua
     itemName,
     itemCategory,
     unit,
-    quantity: combinedQuantity
+    quantity: combinedQuantity,
+    inventoryItemId: inventoryItemId || existing?.inventoryItemId || null
   });
 };
 
@@ -127,7 +152,7 @@ const addInkRequirements = (requirements, quantity) => {
   }
 };
 
-const getInventoryRequirements = orderItems => {
+const getInventoryRequirements = async (database, orderItems, session) => {
   const requirements = new Map();
   for (const item of orderItems) {
     const quantity = item.Quantity;
@@ -136,7 +161,54 @@ const getInventoryRequirements = orderItems => {
     }
 
     const options = item.Options || {};
+    if (options.customPrintService !== undefined) {
+      if (!['flyer', 'brochure'].includes(options.customPrintService)
+        || options.paperType !== 'c2s'
+        || options.paperSize !== 'A4'
+        || !['Front page only', 'Back to back'].includes(options.printSides)) {
+        throw new OrderError('The paper stock required for this order could not be determined.', 409);
+      }
+      const printedSides = options.printSides === 'Back to back' ? 2 : 1;
+      addInventoryRequirement(requirements, 'C2S Paper - A4', 'Paper', 'sheets', quantity);
+      addInkRequirements(requirements, quantity * printedSides);
+      continue;
+    }
+
     if (item.ItemType === 'Merchandise' && options.merchandiseKind === 'Retail') {
+      if (!item.MerchandiseID) {
+        throw new OrderError(
+          `Retail item "${item.ProductName || 'this item'}" is not linked to its merchandise record.`,
+          409
+        );
+      }
+      const product = await database.collection('Merchandise').findOne(
+        { _id: item.MerchandiseID },
+        { session, projection: { ProductName: 1, InventoryID: 1 } }
+      );
+      if (!product?.InventoryID) {
+        throw new OrderError(
+          `Retail item "${item.ProductName || 'this item'}" is not linked to an inventory record.`,
+          409
+        );
+      }
+      const inventoryItem = await database.collection('InventoryItem').findOne(
+        { _id: product.InventoryID },
+        { session, projection: { ItemName: 1, ItemCategory: 1 } }
+      );
+      if (!inventoryItem) {
+        throw new OrderError(
+          `The inventory record linked to "${product.ProductName}" no longer exists.`,
+          409
+        );
+      }
+      addInventoryRequirement(
+        requirements,
+        inventoryItem.ItemName,
+        inventoryItem.ItemCategory,
+        'pieces',
+        quantity,
+        inventoryItem._id
+      );
       continue;
     }
     if (typeof options.paperType === 'string') {
@@ -150,7 +222,7 @@ const getInventoryRequirements = orderItems => {
       addInventoryRequirement(
         requirements,
         `${paperStockName} - ${paperSize}`,
-        'Paper',
+        options.paperType === 'sticker' ? 'Sticker Paper' : 'Paper',
         'sheets',
         quantity
       );
@@ -219,7 +291,16 @@ const deductOrderInventory = async (database, orderId, session) => {
   const orderItems = await database.collection('OrderItem')
     .find(
       { OrderID: orderId },
-      { session, projection: { ItemType: 1, Quantity: 1, Options: 1, ProductName: 1 } }
+      {
+        session,
+        projection: {
+          ItemType: 1,
+          MerchandiseID: 1,
+          Quantity: 1,
+          Options: 1,
+          ProductName: 1
+        }
+      }
     )
     .toArray();
   if (!orderItems.length) {
@@ -228,12 +309,14 @@ const deductOrderInventory = async (database, orderId, session) => {
 
   const inventory = database.collection('InventoryItem');
   const deductions = [];
-  for (const requirement of getInventoryRequirements(orderItems)) {
+  for (const requirement of await getInventoryRequirements(database, orderItems, session)) {
     const matches = await inventory.find(
-      {
-        ItemName: requirement.itemName,
-        ItemCategory: requirement.itemCategory
-      },
+      requirement.inventoryItemId
+        ? { _id: requirement.inventoryItemId }
+        : {
+          ItemName: requirement.itemName,
+          ItemCategory: requirement.itemCategory
+        },
       { session, projection: { ItemName: 1, QuantityInStock: 1 } }
     ).toArray();
     if (!matches.length) {

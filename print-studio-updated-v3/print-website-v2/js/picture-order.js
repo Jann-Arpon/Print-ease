@@ -105,7 +105,7 @@ if (pictureOptions) {
     pictureFileName = '';
     const file = pictureFile.files[0];
     if (!file) {
-      pictureFileStatus.textContent = 'PNG or JPG/JPEG. Your picture stays on this device.';
+      pictureFileStatus.textContent = 'PNG or JPG/JPEG. Your picture is kept in this browser until you submit the order.';
       renderPicturePreview();
       return;
     }
@@ -129,7 +129,7 @@ if (pictureOptions) {
     }
 
     pictureFileName = file.name;
-    pictureFileStatus.textContent = `${file.name} selected. Your picture stays on this device.`;
+    pictureFileStatus.textContent = `${file.name} selected. It will be uploaded securely when you submit the order.`;
     renderPicturePreview();
   });
 
