@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Manage print orders and inventory.">
+  <title>Admin Panel | ALJ Print Services</title>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/account-contact.css">
+  <link rel="stylesheet" href="styles/admin.css">
+  <script src="js/common.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a class="brand-lockup" href="index.html">ALJ PRINT SERVICES</a>
+      <button class="admin-logout" type="button" data-admin-logout>Log out</button>
+    </header>
+
+    <main class="admin-main">
+      <h1>Admin panel</h1>
+      <p class="admin-status" data-admin-status role="status" aria-live="polite">Checking staff session...</p>
+
+      <div class="admin-tabs admin-section-tabs" role="tablist" aria-label="Admin section">
+        <button type="button" role="tab" aria-selected="true" data-admin-section-tab="orders">Orders</button>
+        <button type="button" role="tab" aria-selected="false" data-admin-section-tab="inventory">Inventory</button>
+        <button type="button" role="tab" aria-selected="false" data-admin-section-tab="ink">Ink</button>
+      </div>
+
+      <section data-admin-section-panel="orders">
+        <h2 class="admin-section-heading">Order management</h2>
+        <div class="admin-tabs" role="tablist" aria-label="Order status">
+          <button type="button" role="tab" aria-selected="true" data-order-tab="Pending">Pending review</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Queued">Production queue</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Completed">Completed</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Rejected">Rejected</button>
+          <button type="button" role="tab" aria-selected="false" data-order-tab="Cancelled">Customer cancelled</button>
+        </div>
+        <section class="admin-orders" data-admin-orders aria-live="polite"></section>
+      </section>
+
+      <section data-admin-section-panel="inventory" hidden>
+        <div class="admin-inventory-heading">
+          <h2 class="admin-section-heading">Inventory management</h2>
+          <button class="admin-primary-button" type="button" data-inventory-add>Add inventory item</button>
+        </div>
+
+        <form class="admin-inventory-form" data-inventory-form hidden>
+          <h3 data-inventory-form-heading>Add inventory item</h3>
+          <label>
+            Item name
+            <input name="itemName" type="text" maxlength="120" required>
+          </label>
+          <label>
+            Category
+            <input name="itemCategory" type="text" list="inventory-categories" maxlength="60" required>
+            <datalist id="inventory-categories" data-inventory-categories></datalist>
+          </label>
+          <p class="admin-inventory-help">Enter all stock quantities and reorder levels as whole numbers: paper in sheets, T-shirt blanks in pieces, tarp material in sq ft, and ink in mL. Tarp area is rounded up to the next whole sq ft for each order line.</p>
+          <p class="admin-inventory-help">Each printed sheet, shirt, tarp item, or mug deducts 1 mL from each ink color. For mug production, add Blank Mug - Standard in category "Mug". Add Black Ink (mL), Cyan Ink (mL), Magenta Ink (mL), and Yellow Ink (mL), each in category "Ink".</p>
+          <label>
+            Quantity in stock
+            <input name="quantityInStock" type="number" min="0" step="1" required>
+          </label>
+          <label>
+            Reorder level
+            <input name="reorderLevel" type="number" min="0" step="1" required>
+          </label>
+          <div class="admin-inventory-form-actions">
+            <button class="admin-primary-button" type="submit" data-inventory-save>Save item</button>
+            <button class="admin-secondary-button" type="button" data-inventory-cancel>Cancel</button>
+          </div>
+        </form>
+
+        <div class="admin-inventory-table-wrap">
+          <table class="admin-inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Category</th>
+                <th scope="col">In stock</th>
+                <th scope="col">Reorder at</th>
+                <th scope="col">Last updated</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-inventory-items></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section data-admin-section-panel="ink" hidden>
+        <h2 class="admin-section-heading">CMYK ink stock</h2>
+        <p class="admin-status" data-ink-status role="status" aria-live="polite">Open this tab to load ink stock.</p>
+        <div class="admin-inventory-table-wrap">
+          <table class="admin-inventory-table admin-ink-table">
+            <thead>
+              <tr>
+                <th scope="col">Ink item</th>
+                <th scope="col">In stock (mL)</th>
+                <th scope="col">Reorder at (mL)</th>
+                <th scope="col">Last updated</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody data-ink-item></tbody>
+          </table>
+        </div>
+        <form class="admin-inventory-form" data-ink-form hidden>
+          <h3 data-ink-form-heading>Update ink stock</h3>
+          <label>
+            Quantity in stock (mL)
+            <input name="quantityInStock" type="number" min="0" step="1" required>
+          </label>
+          <label>
+            Reorder at (mL)
+            <input name="reorderLevel" type="number" min="0" step="1" required>
+          </label>
+          <div class="admin-inventory-form-actions">
+            <button class="admin-primary-button" type="submit" data-ink-save>Save ink stock</button>
+            <button class="admin-secondary-button" type="button" data-ink-cancel>Cancel</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <dialog class="admin-file-preview" data-admin-file-preview aria-labelledby="admin-file-preview-title">
+      <div class="admin-file-preview-panel">
+        <header class="admin-file-preview-header">
+          <h2 id="admin-file-preview-title" data-admin-file-preview-title></h2>
+          <button class="admin-file-preview-close" type="button" data-admin-file-preview-close aria-label="Close preview">×</button>
+        </header>
+        <div class="admin-file-preview-content" data-admin-file-preview-content></div>
+        <footer class="admin-file-preview-footer">
+          <a class="admin-file-preview-download" data-admin-file-preview-download target="_blank" rel="noopener noreferrer">Download</a>
+        </footer>
+      </div>
+    </dialog>
+
+    <footer class="site-footer">
+      <span>© <span data-year></span> ALJ PRINT SERVICES</span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Choose options for paper printing at ALJ Print Services.">
+  <title>Paper Printing | ALJ Print Services</title>
+  <link rel="stylesheet" href="../styles/base.css">
+  <link rel="stylesheet" href="../styles/paper.css">
+  <link rel="stylesheet" href="../styles/design-file-tools.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="../js/common.js" defer></script>
+  <script src="../js/guest-session.js" defer></script>
+  <script src="../js/cart-storage.js" defer></script>
+  <script src="../js/design-file-tools.js" defer></script>
+  <script src="../js/cart-order.js" defer></script>
+  <script src="../js/paper-order.js" defer></script>
+</head>
+<body class="page-services page-paper">
+  <div class="site-wrap">
+    <main class="services-main services-main--simple">
+      <section class="paper-order" id="paperOrder" aria-labelledby="paperOrderTitle">
+        <div class="paper-order-header">
+          <a class="paper-back-link" href="../services.html">← ALL SERVICES</a>
+          <p class="paper-step-count" id="paperStepCount">STEP 1 OF 4</p>
+          <h1 id="paperOrderTitle" tabindex="-1">Paper printing</h1>
+          <div class="paper-progress" aria-hidden="true"><span id="paperProgress"></span></div>
+        </div>
+
+        <form class="paper-form" id="paperOrderForm" novalidate>
+          <div class="paper-step" data-paper-step="0">
+            <fieldset>
+              <legend>Choose a paper type</legend>
+              <div class="paper-choice-list paper-choice-list--two">
+                <label class="paper-choice"><input type="radio" name="paperType" value="plain"><span><strong>Plain paper</strong><small>₱2 black and white / ₱5 color per page</small></span></label>
+                <label class="paper-choice"><input type="radio" name="paperType" value="photo"><span><strong>Photo paper</strong><small>₱40 per page</small></span></label>
+                <label class="paper-choice"><input type="radio" name="paperType" value="vellum"><span><strong>Vellum paper</strong><small>₱40 per page</small></span></label>
+                <label class="paper-choice"><input type="radio" name="paperType" value="c2s"><span><strong>C2S</strong><small>₱80 per page</small></span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Choose a paper size</legend>
+              <div class="paper-choice-list" id="paperSizeChoices" role="radiogroup" aria-label="Available paper sizes">
+                <p class="paper-size-prompt">Choose a paper type to see its available sizes.</p>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="paper-step" data-paper-step="1" hidden>
+            <fieldset>
+              <legend>Choose print color</legend>
+              <div class="paper-choice-list paper-choice-list--two">
+                <label class="paper-choice"><input type="radio" name="printColor" value="Black and white"><span><strong>Black and white</strong><small id="blackAndWhitePrice">₱2 per page</small></span></label>
+                <label class="paper-choice"><input type="radio" name="printColor" value="Color"><span><strong>Color</strong><small id="colorPrice">₱5 per page</small></span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Choose print sides</legend>
+              <div class="paper-choice-list paper-choice-list--two">
+                <label class="paper-choice"><input type="radio" name="printSides" value="Single-sided"><span><strong>Single-sided</strong></span></label>
+                <label class="paper-choice"><input type="radio" name="printSides" value="Double-sided"><span><strong>Double-sided</strong></span></label>
+              </div>
+            </fieldset>
+            <p class="paper-pricing-note" id="paperPricingNote" aria-live="polite"></p>
+          </div>
+
+          <div class="paper-step" data-paper-step="2" hidden>
+            <label class="paper-copies" for="paperCopies">Number of copies
+              <input id="paperCopies" name="copies" type="number" min="1" step="1" value="1" required>
+            </label>
+            <label class="paper-file" for="paperFile">Choose a PDF file
+              <input id="paperFile" name="file" type="file" accept="application/pdf,.pdf" required>
+            </label>
+            <p class="paper-file-status" id="paperFileStatus" aria-live="polite">PDF files only. Page count is read in your browser.</p>
+            <label class="print-comments" for="paperComments">Comments / additional instructions
+              <textarea id="paperComments" name="comments" rows="4" placeholder="Optional instructions for your print job"></textarea>
+              <small>Optional</small>
+            </label>
+            <p class="paper-price-estimate" id="paperPriceEstimate" aria-live="polite" hidden></p>
+          </div>
+
+          <div class="paper-step" data-paper-step="3" hidden>
+            <h2>Review your choices</h2>
+            <dl class="paper-summary">
+              <div><dt>Paper type</dt><dd id="summaryType"></dd></div>
+              <div><dt>Size</dt><dd id="summarySize"></dd></div>
+              <div><dt>Color</dt><dd id="summaryColor"></dd></div>
+              <div><dt>Sides</dt><dd id="summarySides"></dd></div>
+              <div><dt>Copies</dt><dd id="summaryCopies"></dd></div>
+              <div><dt>File</dt><dd id="summaryFile"></dd></div>
+              <div><dt>PDF pages</dt><dd id="summaryPages"></dd></div>
+              <div><dt>Comments</dt><dd id="summaryComments">No additional instructions</dd></div>
+              <div><dt>Estimated price</dt><dd id="summaryPrice"></dd></div>
+            </dl>
+            <p class="paper-notice">Print Now goes straight to checkout. Add To Cart saves this design so you can order it with other items later. Staff review every order; pay online with InstaPay QR.</p>
+            <div class="paper-actions">
+              <button class="paper-submit" type="button" data-buy-now>Print Now</button>
+              <button class="paper-submit" type="button" data-add-to-cart>Add To Cart</button>
+            </div>
+          </div>
+
+          <p class="paper-error" id="paperError" role="alert" hidden></p>
+          <div class="paper-navigation">
+            <button class="paper-previous" id="paperPrevious" type="button">Back</button>
+            <button class="paper-next" id="paperNext" type="button">Continue</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
