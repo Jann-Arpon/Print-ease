@@ -6,6 +6,7 @@ const merchandiseUnitPrice = document.querySelector('[data-merchandise-unit-pric
 const merchandiseQuantity = document.querySelector('[data-merchandise-quantity]');
 const merchandiseSubtotal = document.querySelector('[data-merchandise-subtotal]');
 const merchandiseStatus = document.querySelector('[data-merchandise-status]');
+const merchandiseCartNotice = document.querySelector('[data-merchandise-cart-notice]');
 const merchandiseAddButton = document.querySelector('[data-merchandise-add]');
 const merchandiseBuyNowButton = document.querySelector('[data-merchandise-buy-now]');
 let selectedMerchandise = null;
@@ -67,7 +68,9 @@ const saveMerchandise = async destination => {
     if (destination === 'cart') {
       await window.PrintEaseCart.addItem(item);
       window.dispatchEvent(new Event('cart:updated'));
-      merchandiseStatus.textContent = `${selectedMerchandise.productName} added to your cart.`;
+      merchandiseCartNotice.textContent = `${selectedMerchandise.productName} added to your cart.`;
+      merchandiseCartNotice.hidden = false;
+      merchandiseDialog.close();
       return;
     }
 

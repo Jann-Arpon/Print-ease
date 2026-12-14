@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Decimal128, ObjectId } from 'mongodb';
+import { PDFDocument } from 'pdf-lib';
 import {
   advanceProductionOrder,
   acceptPendingOrder,
@@ -42,6 +43,20 @@ const pdfFile = {
   mimetype: 'application/pdf',
   originalname: 'design.pdf',
   size: 1024
+};
+
+const createPdfFile = async (pageCount, originalname) => {
+  const document = await PDFDocument.create();
+  for (let pageNumber = 0; pageNumber < pageCount; pageNumber += 1) {
+    document.addPage([612, 792]);
+  }
+  const buffer = Buffer.from(await document.save());
+  return {
+    mimetype: 'application/pdf',
+    originalname,
+    size: buffer.length,
+    buffer
+  };
 };
 
 const inkStockItems = (quantities = {}) => (
@@ -201,11 +216,7 @@ test('flyer and brochure checkout persist uploaded designs and use their databas
     originalname: 'flyer.png',
     size: 2048
   };
-  const brochureFile = {
-    mimetype: 'application/pdf',
-    originalname: 'brochure.pdf',
-    size: 2048
-  };
+  const brochureFile = await createPdfFile(2, 'brochure.pdf');
   const draft = await prepareOrderDraft(createDatabase(), checkout({
     items: [
       {
@@ -225,7 +236,6 @@ test('flyer and brochure checkout persist uploaded designs and use their databas
         options: {
           paperType: 'c2s',
           paperSize: 'A4 (210 × 297 mm)',
-          printSides: 'Back to back',
           copies: '3',
           comments: ''
         },
@@ -246,8 +256,89 @@ test('flyer and brochure checkout persist uploaded designs and use their databas
   assert.equal(draft.items[1].unitPriceCents, 8000);
   assert.equal(draft.items[1].subtotalCents, 24000);
   assert.equal(draft.items[1].options.customPrintService, 'brochure');
+  assert.equal(draft.items[1].options.printSides, 'Back to back');
   assert.equal(draft.items[1].file, brochureFile);
   assert.equal(draft.totalCents, 32000);
+});
+
+test('one-page brochures automatically use the front-only catalog option', async () => {
+  const brochureFile = await createPdfFile(1, 'one-page-brochure.pdf');
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [{
+      formId: 'brochureOrderForm',
+      pdfPageCount: 2,
+      options: {
+        paperType: 'c2s',
+        paperSize: 'A4 (210 × 297 mm)',
+        copies: '1'
+      },
+      summary: [{ label: 'PDF pages', value: '2' }]
+    }]
+  }), [brochureFile]);
+
+  assert.equal(draft.items[0].unitPriceCents, 4000);
+  assert.equal(draft.items[0].options.printSides, 'Front page only');
+  assert.equal(draft.items[0].options.pdfPageCount, '1');
+  assert.equal(draft.items[0].options.uploadedPdfPageCount, '1');
+  assert.deepEqual(draft.items[0].summary.find(row => row.label === 'PDF pages'), {
+    label: 'PDF pages',
+    value: '1'
+  });
+  assert.equal(draft.items[0].summary.find(row => row.label === 'Pages printed').value, 'Page 1 only (front)');
+});
+
+test('brochures trim PDFs over two pages to the first two pages automatically', async () => {
+  const brochureFile = await createPdfFile(3, 'long-brochure.pdf');
+  const originalSize = brochureFile.size;
+  const draft = await prepareOrderDraft(createDatabase(), checkout({
+    items: [{
+      formId: 'brochureOrderForm',
+      pdfPageCount: 1,
+      options: {
+        paperType: 'c2s',
+        paperSize: 'A4 (210 × 297 mm)',
+        printSides: 'Front page only',
+        copies: '2'
+      },
+      summary: [{ label: 'PDF pages', value: '1' }]
+    }]
+  }), [brochureFile]);
+  const storedPdf = await PDFDocument.load(draft.items[0].file.buffer);
+
+  assert.equal(storedPdf.getPageCount(), 2);
+  assert.ok(draft.items[0].file.size < originalSize);
+  assert.equal(draft.items[0].quantity, 2);
+  assert.equal(draft.items[0].unitPriceCents, 8000);
+  assert.equal(draft.items[0].options.printSides, 'Back to back');
+  assert.equal(draft.items[0].options.pdfPageCount, '2');
+  assert.equal(draft.items[0].options.uploadedPdfPageCount, '3');
+  assert.deepEqual(draft.items[0].summary.find(row => row.label === 'PDF pages'), {
+    label: 'PDF pages',
+    value: '3'
+  });
+  assert.equal(
+    draft.items[0].summary.find(row => row.label === 'Pages printed').value,
+    'Pages 1-2; 1 extra page ignored'
+  );
+});
+
+test('brochure checkout rejects image uploads', async () => {
+  const imageFile = {
+    mimetype: 'image/png',
+    originalname: 'brochure.png',
+    size: 2048
+  };
+
+  await assert.rejects(
+    prepareOrderDraft(createDatabase(), checkout({
+      items: [{
+        formId: 'brochureOrderForm',
+        options: {},
+        summary: []
+      }]
+    }), [imageFile]),
+    /wrong file type for its print service/
+  );
 });
 
 test('marketing print checkout rejects page counts that do not match the print sides', async () => {

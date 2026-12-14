@@ -65,7 +65,8 @@ const getAnalysisContext = (source, options = {}) => {
     formId,
     targetWidthInches,
     targetHeightInches,
-    targetName
+    targetName,
+    maxPdfPagesToInspect: formId === 'brochureOrderForm' ? 2 : 100
   };
 };
 
@@ -112,7 +113,7 @@ const inspectPdf = async (file, context) => {
       height: firstViewport.height / 72
     };
     const pageCount = pdf.numPages;
-    const pagesToInspect = Math.min(pageCount, 100);
+    const pagesToInspect = Math.min(pageCount, context.maxPdfPagesToInspect);
     firstPage.cleanup();
     comparePageToTarget({ ...firstSize, number: 1 }, context, warnings, notes);
 
@@ -131,7 +132,7 @@ const inspectPdf = async (file, context) => {
       }
       comparePageToTarget({ ...size, number: pageNumber }, context, warnings, notes);
     }
-    if (pageCount > pagesToInspect) {
+    if (pageCount > pagesToInspect && context.formId !== 'brochureOrderForm') {
       warnings.add(`Only the first ${pagesToInspect} pages were checked for size and orientation.`);
     }
 

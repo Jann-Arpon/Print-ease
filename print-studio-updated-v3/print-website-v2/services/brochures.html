@@ -29,6 +29,7 @@
 
         <form id="brochureOrderForm" novalidate>
           <input type="hidden" name="paperSize" value="A4 (210 × 297 mm)">
+          <input type="hidden" name="printSides" value="">
           <div class="marketing-step" data-print-step="0">
             <label class="marketing-paper-type" for="marketingPaperType">Paper type
               <select id="marketingPaperType" name="paperType" required>
@@ -45,34 +46,27 @@
               <p>210 × 297 mm</p>
             </section>
 
-            <fieldset class="marketing-sides">
-              <legend>Print option</legend>
-              <label>
-                <input type="radio" name="printSides" value="Front page only" checked>
-                <span><strong>Front page only</strong><small>₱40 per copy</small></span>
-              </label>
-              <label>
-                <input type="radio" name="printSides" value="Back to back">
-                <span><strong>Back to back</strong><small>₱80 per copy</small></span>
-              </label>
-            </fieldset>
+            <section class="marketing-size-info" aria-label="Automatic brochure layout">
+              <h2>Automatic layout</h2>
+              <p>A 1-page PDF prints front-only (₱40 per copy). A PDF with 2 or more pages prints pages 1–2 back to back (₱80 per copy); extra pages are ignored.</p>
+            </section>
 
             <figure class="marketing-inspiration">
               <figcaption>Inspiration</figcaption>
               <img src="../assets/BROCHURE.jpg" alt="Brochure printing inspiration">
             </figure>
 
-            <p class="marketing-price" id="marketingPrice">Estimated total: ₱40.00</p>
+            <p class="marketing-price" id="marketingPrice">Upload a PDF to calculate the layout and total.</p>
             <p class="marketing-error" role="alert" hidden></p>
             <button class="marketing-next" type="button" data-print-next>Continue</button>
           </div>
 
           <div class="marketing-step" data-print-step="1" hidden>
             <h2>Upload your brochure design</h2>
-            <label class="marketing-file" for="marketingFile">Upload a PDF or image
-              <input id="marketingFile" name="file" type="file" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" required>
+            <label class="marketing-file" for="marketingFile">Upload a PDF brochure design
+              <input id="marketingFile" name="file" type="file" accept="application/pdf,.pdf" required>
             </label>
-            <p class="marketing-file-status" id="marketingFileStatus" aria-live="polite">Use a one-page design for Front page only or a two-page design for Back to back. Your file is kept in this browser until you submit the order.</p>
+            <p class="marketing-file-status" id="marketingFileStatus" aria-live="polite">A 1-page PDF prints front-only. A PDF with 2 or more pages prints pages 1–2 back to back; extra pages are ignored. Your file is kept in this browser until you submit the order.</p>
             <div class="marketing-preview" id="marketingPreview" aria-live="polite">
               <p>Upload a design to preview it here.</p>
             </div>
@@ -90,10 +84,11 @@
               <div><dt>Product</dt><dd>A4 brochure</dd></div>
               <div><dt>Paper type</dt><dd>C2S</dd></div>
               <div><dt>Paper size</dt><dd>A4 (210 × 297 mm)</dd></div>
-              <div><dt>Print option</dt><dd id="summaryPrintSides"></dd></div>
+              <div><dt>Print layout</dt><dd id="summaryPrintSides"></dd></div>
               <div><dt>Quantity</dt><dd id="summaryCopies"></dd></div>
               <div><dt>Design file</dt><dd id="summaryFile"></dd></div>
               <div><dt>PDF pages</dt><dd id="summaryPages"></dd></div>
+              <div><dt>Pages printed</dt><dd id="summaryPrintedPages"></dd></div>
               <div><dt>Comments</dt><dd id="summaryComments"></dd></div>
               <div><dt>Estimated price</dt><dd id="summaryPrice"></dd></div>
             </dl>

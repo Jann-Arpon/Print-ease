@@ -24,20 +24,20 @@
         <form class="picture-form" id="pictureOrderForm" novalidate>
           <div data-picture-step="0">
             <fieldset class="picture-paper-type">
-              <legend>Choose paper type</legend>
-              <label class="picture-paper-choice" for="photoPaper">
-                <input id="photoPaper" type="radio" name="paperType" value="photo">
+              <legend>Paper type</legend>
+              <div class="picture-paper-choice picture-paper-choice--static">
                 <span><strong>Photo paper</strong><small>Glossy photo prints</small></span>
-              </label>
+              </div>
+              <input type="hidden" name="paperType" value="photo">
             </fieldset>
 
-            <div class="picture-customizer" id="pictureOptions" hidden>
+            <div class="picture-customizer" id="pictureOptions">
               <section class="picture-layouts" aria-labelledby="pictureLayoutsTitle">
                 <fieldset>
                   <legend id="pictureLayoutsTitle">Choose a photo size</legend>
                   <div class="picture-layout-list">
                     <label class="picture-layout-choice" for="pictureLayout1x1">
-                      <input id="pictureLayout1x1" type="radio" name="pictureLayout" value="1x1">
+                      <input id="pictureLayout1x1" type="radio" name="pictureLayout" value="1x1" checked>
                       <span><strong>1 × 1 in</strong></span>
                       <img src="../assets/picture-layout-1x1.jpg" alt="Example sheet of twelve 1 by 1 inch photo prints">
                     </label>

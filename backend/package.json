@@ -21,6 +21,7 @@
     "express-rate-limit": "^8.1.0",
     "express-session": "^1.18.2",
     "mongodb": "^7.9.1",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "pdf-lib": "^1.17.1"
   }
 }

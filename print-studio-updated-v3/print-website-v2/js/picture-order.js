@@ -1,7 +1,6 @@
 const pictureOptions = document.querySelector('#pictureOptions');
 
 if (pictureOptions) {
-  const photoPaper = document.querySelector('#photoPaper');
   const pictureLayouts = [...document.querySelectorAll('[name="pictureLayout"]')];
   const pictureFile = document.querySelector('#pictureFile');
   const pictureFileStatus = document.querySelector('#pictureFileStatus');
@@ -85,17 +84,6 @@ if (pictureOptions) {
       : `Selected layout: ${layout.description}. Upload a picture to preview it.`;
   };
 
-  photoPaper.addEventListener('change', () => {
-    if (!photoPaper.checked) {
-      return;
-    }
-    pictureOptions.hidden = false;
-    if (!selectedLayout()) {
-      pictureLayouts[0].checked = true;
-    }
-    renderPicturePreview();
-  });
-
   pictureLayouts.forEach(input => {
     input.addEventListener('change', renderPicturePreview);
   });
@@ -133,5 +121,6 @@ if (pictureOptions) {
     renderPicturePreview();
   });
 
+  renderPicturePreview();
   window.addEventListener('pagehide', clearPicturePreviewUrl, { once: true });
 }

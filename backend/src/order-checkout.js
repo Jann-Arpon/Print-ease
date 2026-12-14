@@ -1,3 +1,4 @@
+import { PDFDocument } from 'pdf-lib';
 import { OrderError } from './order-errors.js';
 
 const maxOrderItems = 10;
@@ -28,7 +29,7 @@ const fileTypesByForm = {
   pictureOrderForm: new Set(['image/png', 'image/jpeg']),
   stickerOrderForm: new Set(['application/pdf', 'image/png', 'image/jpeg']),
   flyerOrderForm: new Set(['application/pdf', 'image/png', 'image/jpeg']),
-  brochureOrderForm: new Set(['application/pdf', 'image/png', 'image/jpeg']),
+  brochureOrderForm: new Set(['application/pdf']),
   tarpOrderForm: new Set(['image/png', 'image/jpeg']),
   tshirtOrderForm: new Set(['image/png', 'image/jpeg']),
   mugOrderForm: new Set(['image/png', 'image/jpeg'])
@@ -179,6 +180,35 @@ const getUploadedPageCount = (item, summary, file, maximum) => (
     : 1
 );
 
+const prepareBrochurePdf = async file => {
+  let sourcePdf;
+  try {
+    sourcePdf = await PDFDocument.load(file.buffer);
+  } catch {
+    throw new OrderError('The brochure PDF could not be read. Upload a valid PDF.');
+  }
+
+  const uploadedPageCount = sourcePdf.getPageCount();
+  if (!Number.isSafeInteger(uploadedPageCount) || uploadedPageCount < 1) {
+    throw new OrderError('The brochure PDF must contain at least one page.');
+  }
+
+  const printedPageCount = Math.min(uploadedPageCount, 2);
+  if (uploadedPageCount > printedPageCount) {
+    try {
+      const printPdf = await PDFDocument.create();
+      const firstPages = await printPdf.copyPages(sourcePdf, [0, 1]);
+      firstPages.forEach(page => printPdf.addPage(page));
+      file.buffer = Buffer.from(await printPdf.save());
+      file.size = file.buffer.length;
+    } catch {
+      throw new OrderError('The first two brochure PDF pages could not be prepared for printing.');
+    }
+  }
+
+  return { uploadedPageCount, printedPageCount };
+};
+
 const findPrintOption = async (database, paperType) => {
   const printOption = await database.collection('PrintOption').findOne({
     PaperSize: 'A4',
@@ -266,24 +296,41 @@ const marketingProductNames = {
 
 const prepareMarketingPrintItem = async (database, item, options, summary, file) => {
   const serviceType = item.formId === 'flyerOrderForm' ? 'flyer' : 'brochure';
-  const productName = marketingProductNames[serviceType][options.printSides];
-  if (!productName
-    || options.paperType !== 'c2s'
+  if (options.paperType !== 'c2s'
     || typeof options.paperSize !== 'string'
     || !/^A4\b/.test(options.paperSize)) {
     throw new OrderError('The selected flyer or brochure options are invalid.');
   }
 
   const copies = parsePositiveInteger(options.copies, 'Copies', 1000);
-  const pdfPageCount = getUploadedPageCount(item, summary, file, 2);
-  const expectedPageCount = options.printSides === 'Back to back' ? 2 : 1;
-  if (pdfPageCount !== expectedPageCount
-    || (options.printSides === 'Back to back' && file.mimetype !== 'application/pdf')) {
-    throw new OrderError(options.printSides === 'Back to back'
-      ? 'Back to back printing requires a two-page PDF design.'
-      : 'Front page only requires a one-page design.');
+  const isBrochure = serviceType === 'brochure';
+  let uploadedPdfPageCount = null;
+  let pdfPageCount;
+  let printSides;
+
+  if (isBrochure) {
+    if (file.mimetype !== 'application/pdf') {
+      throw new OrderError('Brochure designs must be PDFs.');
+    }
+    ({ uploadedPageCount: uploadedPdfPageCount, printedPageCount: pdfPageCount } =
+      await prepareBrochurePdf(file));
+    printSides = pdfPageCount === 1 ? 'Front page only' : 'Back to back';
+  } else {
+    printSides = options.printSides;
+    pdfPageCount = getUploadedPageCount(item, summary, file, 2);
+    const expectedPageCount = printSides === 'Back to back' ? 2 : 1;
+    if (pdfPageCount !== expectedPageCount
+      || (printSides === 'Back to back' && file.mimetype !== 'application/pdf')) {
+      throw new OrderError(printSides === 'Back to back'
+        ? 'Back to back printing requires a two-page PDF design.'
+        : 'Front page only requires a one-page design.');
+    }
   }
 
+  const productName = marketingProductNames[serviceType][printSides];
+  if (!productName) {
+    throw new OrderError('The selected flyer or brochure options are invalid.');
+  }
   const product = await database.collection('Merchandise').findOne({
     ProductName: productName,
     AvailabilityStatus: 'Available'
@@ -293,6 +340,20 @@ const prepareMarketingPrintItem = async (database, item, options, summary, file)
   }
 
   const unitPriceCents = decimalToCents(product.BasePrice);
+  const itemSummary = isBrochure
+    ? [
+      ...summary.filter(row => !['PDF pages', 'Pages printed'].includes(row.label)),
+      { label: 'PDF pages', value: String(uploadedPdfPageCount) },
+      {
+        label: 'Pages printed',
+        value: pdfPageCount === 1
+          ? 'Page 1 only (front)'
+          : `Pages 1-2${uploadedPdfPageCount > 2
+            ? `; ${uploadedPdfPageCount - 2} extra ${uploadedPdfPageCount - 2 === 1 ? 'page' : 'pages'} ignored`
+            : ' (back to back)'}`
+      }
+    ]
+    : summary;
   return {
     itemType: 'Merchandise',
     printOptionId: null,
@@ -306,10 +367,12 @@ const prepareMarketingPrintItem = async (database, item, options, summary, file)
       customPrintService: serviceType,
       paperType: 'c2s',
       paperSize: 'A4',
+      printSides,
       copies: String(copies),
-      pdfPageCount: String(pdfPageCount)
+      pdfPageCount: String(pdfPageCount),
+      ...(isBrochure ? { uploadedPdfPageCount: String(uploadedPdfPageCount) } : {})
     },
-    summary,
+    summary: itemSummary,
     file
   };
 };

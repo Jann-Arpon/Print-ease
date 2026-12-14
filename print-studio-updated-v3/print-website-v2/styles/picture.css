@@ -43,6 +43,10 @@
   padding: 12px;
 }
 
+.picture-paper-choice--static {
+  cursor: default;
+}
+
 .picture-paper-choice:has(input:checked),
 .picture-layout-choice:has(input:checked) {
   outline: 2px solid #000;

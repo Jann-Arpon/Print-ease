@@ -95,11 +95,14 @@ Inventory uses these exact ink names, the paper names in the catalog, the
 stock blocks production and reports the affected item. Enter each color's
 actual amount in millilitres before starting production.
 PDF designs are stored as authenticated Cloudinary assets; image designs are
-stored in Cloudinary as well. The admin order panel opens PDFs through a
-session-protected route that issues a short-lived signed download URL; do not
-change PDF customer files to public delivery. New retail inventory records
-created by `npm run seed:catalog` start at zero so staff can enter verified
-stock counts rather than assuming quantities.
+stored in Cloudinary as well. Brochures accept PDFs only: one-page PDFs print
+front-only, while PDFs with two or more pages print only pages 1 and 2
+back-to-back. Additional brochure pages are removed before the PDF is stored.
+Flyers retain their explicit print-side selection. The admin order panel opens
+PDFs through a session-protected route that issues a short-lived signed
+download URL; do not change PDF customer files to public delivery. New retail
+inventory records created by `npm run seed:catalog` start at zero so staff can
+enter verified stock counts rather than assuming quantities.
 Rejecting a pending order uses the existing `Cancelled` database status with
 rejection metadata, and appears as `Rejected` in the admin panel. This avoids
 requiring extra MongoDB validator privileges. Permanently deleting an order removes its database records,
